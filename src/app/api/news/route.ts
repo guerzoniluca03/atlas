@@ -115,7 +115,7 @@ export async function GET(req: NextRequest) {
   try {
     let task = pending.get(key);
     if (!task) {
-      task = retrieve(category, country, key);
+      task = retrieve(category, country ?? '', key);
       pending.set(key, task);
       void task.finally(() => { if (pending.get(key) === task) pending.delete(key); }).catch(() => {});
     }

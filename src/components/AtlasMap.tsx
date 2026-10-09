@@ -51,7 +51,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
       try {
         const { default: Globe } = await import('globe.gl');
         if (disposed || !container.current) return;
-        const instance = Globe()(container.current) as GlobeApi;
+        const instance = new Globe(container.current) as GlobeApi;
         globe.current = instance;
         instance
           .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
@@ -130,3 +130,5 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
     <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-[#0b1727]/80 px-2 py-1 text-xs text-slate-300">Drag to rotate · Scroll to zoom · Click an incident marker or outlined country</span>
   </div>;
 }
+
+

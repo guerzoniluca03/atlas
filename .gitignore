@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+build/
+.vercel/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+*.log
+src/components/AtlasMap.tsx copia

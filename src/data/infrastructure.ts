@@ -1,4 +1,4 @@
-export type InfrastructureKind = 'Refinery' | 'LNG terminal' | 'Oil pipeline' | 'Gas pipeline';
+export type InfrastructureKind = 'Refinery' | 'Teapot refinery' | 'LNG terminal' | 'Oil pipeline' | 'Gas pipeline' | 'Oil port' | 'LNG import terminal' | 'Oil export terminal' | 'Oil storage' | 'Gas storage' | 'Petrochemical complex' | 'Gas processing plant' | 'Oil field' | 'Gas field';
 export type CoordinatePrecision = 'site' | 'approximate' | 'route-unknown';
 export type InfrastructureAsset = {
   id: string;
@@ -6,6 +6,9 @@ export type InfrastructureAsset = {
   kind: InfrastructureKind;
   country: string;
   operator: string | null;
+  owner?: string | null;
+  capacity?: { value: number; unit: 'bpd' | 'mtpa' | 'bcm/year' | 'm3' | 'barrels'; asOf?: string };
+  route?: { lat: number; lng: number }[];
   coordinates: { lat: number; lng: number } | null;
   coordinatePrecision: CoordinatePrecision;
   status: 'operating' | 'under-construction' | 'planned' | 'unknown';
@@ -23,6 +26,9 @@ export function validateAsset(asset: InfrastructureAsset): boolean {
         Boolean(s.label.trim()) && Number.isFinite(Date.parse(s.accessedAt));
     } catch { return false; }
   })) return false;
+  if (asset.capacity && (!Number.isFinite(asset.capacity.value) || asset.capacity.value < 0 || (asset.capacity.asOf && !Number.isFinite(Date.parse(asset.capacity.asOf))))) return false;
+  if (asset.route && (asset.route.length < 2 || !asset.route.every(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180))) return false;
+  if (asset.route && asset.kind !== 'Oil pipeline' && asset.kind !== 'Gas pipeline') return false;
   if (asset.coordinates) {
     if (!Number.isFinite(asset.coordinates.lat) || Math.abs(asset.coordinates.lat) > 90 ||
         !Number.isFinite(asset.coordinates.lng) || Math.abs(asset.coordinates.lng) > 180) return false;

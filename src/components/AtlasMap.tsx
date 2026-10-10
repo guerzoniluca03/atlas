@@ -5,7 +5,7 @@ import type { InfrastructureAsset } from '@/data/infrastructure';
 import {countries, type CountryProfile} from '@/data/countries';
 
 type MapPoint = Incident | (InfrastructureAsset & { lat: number; lng: number; infrastructureMarker: true });
-const assetColors: Record<InfrastructureAsset['kind'], string> = { 'Refinery':'#fb923c', 'LNG terminal':'#2dd4bf', 'Oil pipeline':'#eab308', 'Gas pipeline':'#818cf8' };
+const assetColors: Record<InfrastructureAsset['kind'], string> = { 'Refinery':'#fb923c', 'Teapot refinery':'#f97316', 'LNG terminal':'#2dd4bf', 'LNG import terminal':'#14b8a6', 'Oil pipeline':'#eab308', 'Gas pipeline':'#818cf8', 'Oil port':'#38bdf8', 'Oil export terminal':'#0284c7', 'Oil storage':'#facc15', 'Gas storage':'#a78bfa', 'Petrochemical complex':'#f472b6', 'Gas processing plant':'#c084fc', 'Oil field':'#d97706', 'Gas field':'#6366f1' };
 const isAsset = (point: MapPoint): point is Extract<MapPoint,{infrastructureMarker:true}> => 'infrastructureMarker' in point;
 const colors = { Conflict: '#f87171', Energy: '#fbbf24', Sanctions: '#a78bfa', Maritime: '#38bdf8' };
 

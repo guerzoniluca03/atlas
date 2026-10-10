@@ -34,6 +34,7 @@ export function validateAsset(asset: InfrastructureAsset): boolean {
         !Number.isFinite(asset.coordinates.lng) || Math.abs(asset.coordinates.lng) > 180) return false;
     if (asset.coordinatePrecision === 'route-unknown') return false;
   } else if (asset.coordinatePrecision !== 'route-unknown') return false;
+  if (asset.route && asset.coordinates !== null) return false;
   return true;
 }
 

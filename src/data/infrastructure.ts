@@ -69,4 +69,9 @@ export const infrastructureAssets: InfrastructureAsset[] = [
     ],
     lastReviewedAt: '2026-10-09'
   }
+,
+  { id: 'eacop', name: 'East African Crude Oil Pipeline (EACOP)', kind: 'Oil pipeline', country: 'Uganda / Tanzania', operator: null, coordinates: null, coordinatePrecision: 'route-unknown', status: 'unknown', source: [{ label: 'Project reference — precise route, operator and current status require verification', url: 'https://www.eacop.com/', accessedAt: '2026-10-09' }], lastReviewedAt: null },
+  { id: 'transmed', name: 'Trans-Mediterranean Gas Pipeline (TransMed)', kind: 'Gas pipeline', country: 'Algeria / Tunisia / Italy', operator: null, coordinates: null, coordinatePrecision: 'route-unknown', status: 'unknown', source: [{ label: 'Project reference — precise route, operator and current status require verification', url: 'https://www.eni.com/en-IT/operations/natural-gas.html', accessedAt: '2026-10-09' }], lastReviewedAt: null },
+  { id: 'druzhba', name: 'Druzhba Oil Pipeline', kind: 'Oil pipeline', country: 'Russia / Central Europe', operator: null, coordinates: null, coordinatePrecision: 'route-unknown', status: 'unknown', source: [{ label: 'Project reference — precise route, operator and current status require verification', url: 'https://www.iea.org/reports/oil-market-report', accessedAt: '2026-10-09' }], lastReviewedAt: null },
+  { id: 'nigeria-morocco', name: 'Nigeria–Morocco Gas Pipeline (proposed)', kind: 'Gas pipeline', country: 'Nigeria / Morocco', operator: null, coordinates: null, coordinatePrecision: 'route-unknown', status: 'unknown', source: [{ label: 'Project reference — precise route, operator and current status require verification', url: 'https://globalenergymonitor.org/projects/global-gas-infrastructure-tracker/', accessedAt: '2026-10-09' }], lastReviewedAt: null }
 ];

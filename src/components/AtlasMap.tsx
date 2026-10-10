@@ -37,7 +37,7 @@ type GlobeApi = {
   pointLng: (key: string) => GlobeApi;
   pointColor: (fn: (item: MapPoint) => string) => GlobeApi;
   pointAltitude: (n: number) => GlobeApi;
-  pointRadius: (n: number) => GlobeApi;
+  pointRadius: (n: number | ((point: MapPoint) => number)) => GlobeApi;
   onPointClick: (fn: (item: MapPoint) => void) => GlobeApi;
   pointLabel: (fn: (item: MapPoint) => string) => GlobeApi;
   width: (n: number) => GlobeApi;
@@ -88,7 +88,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
           })
           .pointLat('lat').pointLng('lng')
           .pointColor((e: MapPoint) => isAsset(e) ? assetColors[e.kind] : colors[e.category])
-          .pointAltitude(0.012).pointRadius(0.25)
+          .pointAltitude(0.022).pointRadius((point: MapPoint) => isAsset(point) ? 0.85 : 0.32)
           .pointLabel((e: MapPoint) => isAsset(e) ? `${e.name} · ${e.kind} · ${e.country} (${e.coordinatePrecision} location)` : `${e.country} · ${e.category}: ${e.title} (${'evidence' in e ? 'UNVERIFIED REPORT / APPROXIMATE COUNTRY LOCATION' : 'DEMO'})`)
           .onPointClick((e: MapPoint) => {
             instance.controls().autoRotate = false;

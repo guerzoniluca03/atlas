@@ -60,7 +60,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
           .pointLat('lat').pointLng('lng')
           .pointColor((e: Incident) => colors[e.category])
           .pointAltitude(0.012).pointRadius(0.25)
-          .pointLabel((e: Incident) => `${e.country} · ${e.category}: ${e.title} (DEMO)`)
+          .pointLabel((e: Incident) => `${e.country} · ${e.category}: ${e.title} (${'evidence' in e ? 'UNVERIFIED REPORT / APPROXIMATE COUNTRY LOCATION' : 'DEMO'})`)
           .onPointClick((e: Incident) => {
             instance.controls().autoRotate = false;
             instance.pointOfView({ lat: e.lat, lng: e.lng, altitude: 1.8 }, 1100);
@@ -125,7 +125,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
   },[country]);
 
   return <div className="relative h-[340px] md:h-[490px] overflow-hidden rounded-xl bg-[#0b1727]">
-    <div ref={container} className="h-full w-full" aria-label="Interactive rotating 3D globe showing demonstration geopolitical incidents" />
+    <div ref={container} className="h-full w-full" aria-label="Interactive rotating 3D globe showing demo scenarios or geographically associated unverified news reports" />
     {error && <p className="absolute inset-0 grid place-items-center text-sm text-amber-300">Could not load 3D globe. Check your internet connection and WebGL support.</p>}
     <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-[#0b1727]/80 px-2 py-1 text-xs text-slate-300">Drag to rotate · Scroll to zoom · Click an incident marker or outlined country</span>
   </div>;

@@ -34,9 +34,9 @@ export async function GET(req: NextRequest) {
     const seen = new Set<string>();
     const reports = (payload.articles || []).flatMap((article, index) => {
       // Country must be explicit in the title; otherwise we cannot responsibly place a marker.
-      const match = country || Object.keys(locations).find(name =>
+      const match = Object.keys(locations).find(name =>
         new RegExp('\\b' + name + '\\b', 'i').test(article.title));
-      if (!match || seen.has(article.url)) return [];
+      if (!match || (country && match !== country) || seen.has(article.url)) return [];
       seen.add(article.url);
       const [lat, lng] = locations[match];
       const report = normalizeReport({

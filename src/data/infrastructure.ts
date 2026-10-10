@@ -31,6 +31,36 @@ export function validateAsset(asset: InfrastructureAsset): boolean {
   return true;
 }
 
-// No unverified facilities are shipped as real infrastructure.
-// Records are added only after verifying source, status, and location.
-export const infrastructureAssets: InfrastructureAsset[] = [];
+// Status and coordinate precision are sourced; records are not independently audited.
+export const infrastructureAssets: InfrastructureAsset[] = [
+  {
+    id: 'us-sabine-pass-lng',
+    name: 'Sabine Pass LNG Terminal',
+    kind: 'LNG terminal',
+    country: 'United States',
+    operator: 'Cheniere Energy',
+    coordinates: { lat: 29.7541, lng: -93.8741 },
+    coordinatePrecision: 'site',
+    status: 'operating',
+    source: [
+      { label: 'Global Energy Monitor terminal record (site location and operator)', url: 'https://lngatlas.org/terminal/sabine-pass-lng-terminal-us/', accessedAt: '2026-10-09' },
+      { label: 'U.S. International Trade Administration site record', url: 'https://ofis.trade.gov/Site/Details/1070', accessedAt: '2026-10-09' }
+    ],
+    lastReviewedAt: '2026-10-09'
+  },
+  {
+    id: 'us-port-arthur-lng',
+    name: 'Port Arthur LNG Terminal',
+    kind: 'LNG terminal',
+    country: 'United States',
+    operator: 'Sempra Infrastructure',
+    coordinates: { lat: 29.8117, lng: -93.9596 },
+    coordinatePrecision: 'approximate',
+    status: 'under-construction',
+    source: [
+      { label: 'Sempra Infrastructure project overview (construction status)', url: 'https://semprainfrastructure.com/what-we-do/lng/port-arthur-lng/', accessedAt: '2026-10-09' },
+      { label: 'Global Energy Monitor terminal record (approximate coordinates)', url: 'https://www.lngatlas.org/terminal/port-arthur-lng-terminal-us/', accessedAt: '2026-10-09' }
+    ],
+    lastReviewedAt: '2026-10-09'
+  }
+];

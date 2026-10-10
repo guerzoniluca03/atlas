@@ -9,11 +9,23 @@ const assetColors: Record<InfrastructureAsset['kind'], string> = { 'Refinery':'#
 const isAsset = (point: MapPoint): point is Extract<MapPoint,{infrastructureMarker:true}> => 'infrastructureMarker' in point;
 const colors = { Conflict: '#f87171', Energy: '#fbbf24', Sanctions: '#a78bfa', Maritime: '#38bdf8' };
 
+type PipelineArc = { asset: InfrastructureAsset; startLat: number; startLng: number; endLat: number; endLng: number };
+const pipelineArcs = (assets: InfrastructureAsset[]): PipelineArc[] => assets.flatMap(asset => (asset.kind === 'Oil pipeline' || asset.kind === 'Gas pipeline') && asset.route && asset.route.length > 1 ? asset.route.slice(1).map((end, index) => ({asset, startLat:asset.route![index].lat,startLng:asset.route![index].lng,endLat:end.lat,endLng:end.lng})) : []);
 type GlobeApi = {
   globeImageUrl: (url: string) => GlobeApi;
   bumpImageUrl: (url: string) => GlobeApi;
   backgroundColor: (color: string) => GlobeApi;
   pointsData: (items: MapPoint[]) => GlobeApi;
+  arcsData: (items: PipelineArc[]) => GlobeApi;
+  arcStartLat: (key: string) => GlobeApi;
+  arcStartLng: (key: string) => GlobeApi;
+  arcEndLat: (key: string) => GlobeApi;
+  arcEndLng: (key: string) => GlobeApi;
+  arcColor: (fn: (arc: PipelineArc) => string) => GlobeApi;
+  arcAltitude: (altitude: number) => GlobeApi;
+  arcStroke: (stroke: number) => GlobeApi;
+  arcLabel: (fn: (arc: PipelineArc) => string) => GlobeApi;
+  onArcClick: (fn: (arc: PipelineArc) => void) => GlobeApi;
   polygonsData: (items: CountryFeature[]) => GlobeApi;
   polygonCapColor: (fn: (item: CountryFeature) => string) => GlobeApi;
   polygonSideColor: (fn: (item: CountryFeature) => string) => GlobeApi;
@@ -64,6 +76,16 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
           .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
           .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
           .backgroundColor('#0b1727')
+          .arcStartLat('startLat').arcStartLng('startLng')
+          .arcEndLat('endLat').arcEndLng('endLng')
+          .arcColor((arc: PipelineArc) => assetColors[arc.asset.kind])
+          .arcAltitude(0.004).arcStroke(0.6)
+          .arcLabel((arc: PipelineArc) => `${arc.asset.name} · ${arc.asset.kind} · Sourced route geometry`)
+          .onArcClick((arc: PipelineArc) => {
+            instance.controls().autoRotate = false;
+            instance.pointOfView({lat:(arc.startLat+arc.endLat)/2,lng:(arc.startLng+arc.endLng)/2,altitude:1.8},1100);
+            assetSelectRef.current?.(arc.asset);
+          })
           .pointLat('lat').pointLng('lng')
           .pointColor((e: MapPoint) => isAsset(e) ? assetColors[e.kind] : colors[e.category])
           .pointAltitude(0.012).pointRadius(0.25)
@@ -103,6 +125,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
         resize.observe(container.current);
         instance.width(container.current.clientWidth).height(container.current.clientHeight);
         instance.pointsData(points);
+        instance.arcsData(pipelineArcs(assets));
       } catch (err) {
         console.error('Atlas globe initialization failed:', err);
         if (!disposed) setError(true);
@@ -120,6 +143,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
   }, []);
 
   useEffect(() => { globe.current?.pointsData(points); }, [items, assets]);
+  useEffect(() => { globe.current?.arcsData(pipelineArcs(assets)); }, [assets]);
 
   useEffect(() => {
     if (selected && globe.current) {
@@ -135,7 +159,7 @@ export default function AtlasMap({ items, selected, onSelect, country, onCountry
   return <div className="relative h-[340px] md:h-[490px] overflow-hidden rounded-xl bg-[#0b1727]">
     <div ref={container} className="h-full w-full" aria-label="Interactive rotating 3D globe showing demo scenarios or geographically associated unverified news reports" />
     {error && <p className="absolute inset-0 grid place-items-center text-sm text-amber-300">Could not load 3D globe. Check your internet connection and WebGL support.</p>}
-    <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-[#0b1727]/80 px-2 py-1 text-xs text-slate-300">Drag to rotate · Scroll to zoom · Click an incident, infrastructure marker, or outlined country</span>
+    <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-[#0b1727]/80 px-2 py-1 text-xs text-slate-300">Drag to rotate · Scroll to zoom · Click an incident, facility, pipeline route, or outlined country</span>
   </div>;
 }
 

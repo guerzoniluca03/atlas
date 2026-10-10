@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeReport } from '@/lib/eventAttribution';
 import type { Category } from '@/data/events';
+import { GET as getNews } from '@/app/api/news/route';
 
 export const runtime = 'nodejs';
 const categories: Category[] = ['Conflict', 'Energy', 'Sanctions', 'Maritime'];
@@ -18,14 +19,15 @@ export async function GET(req: NextRequest) {
   if (!categories.includes(category as Category))
     return NextResponse.json({ error: 'Invalid category' }, { status: 400 });
   const country = req.nextUrl.searchParams.get('country') || '';
-  if (country && !Object.hasOwn(locations, country))
+  if (country && !Object.prototype.hasOwnProperty.call(locations, country))
     return NextResponse.json({ error: 'Unsupported country' }, { status: 400 });
 
   const endpoint = new URL('/api/news', req.nextUrl.origin);
   endpoint.searchParams.set('category', category);
   if (country) endpoint.searchParams.set('country', country);
   try {
-    const response = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    // Invoke the existing handler directly; avoid an HTTP request back into this server.
+    const response = await getNews(new NextRequest(endpoint));
     const payload = (await response.json()) as NewsPayload;
     if (!response.ok) return NextResponse.json({ error: payload.error || 'News unavailable' }, { status: 503 });
     const retrievedAt = payload.fetchedAt || new Date().toISOString();

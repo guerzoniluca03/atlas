@@ -308,7 +308,7 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
 
   <section class="panel" aria-label="Atlas local data controls" style="margin-bottom:12px">
 <h2>Your Event Desk in Atlas</h2><p class="hint">The ZIP contained the app, but no Claude database records. Create your own entries or import a JSON export. Events, calculators, theses and notes are stored only on this browser. No shared sync, scheduled price refresh, or assistant processing is connected.</p>
-<div class="toolbar"><button type="button" class="btn" id="deskExport">Export backup</button><button type="button" class="btn" id="deskImportButton">Import JSON</button><input type="file" id="deskImport" accept="application/json,.json" hidden><a class="btn" href="/research/brazil" target="_top">Atlas Brazil tracker ↗</a></div><p id="deskStatus" class="hint" role="status"></p>
+<div class="toolbar"><button type="button" class="btn" id="deskExport">Export backup</button><button type="button" class="btn" id="deskImportButton">Import JSON</button><input type="file" id="deskImport" accept="application/json,.json" hidden><button type="button" class="btn" id="deskBrazil">Brazil / EWZ tracker</button></div><p id="deskStatus" class="hint" role="status"></p>
 </section><div class="banner" id="banner" hidden></div>
 
   <nav class="tabs" role="tablist" aria-label="Views">
@@ -400,7 +400,8 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
   </section>
 
   <section id="view-tracker" role="tabpanel" aria-labelledby="tab-tracker" class="col" hidden>
-    <div id="btBody" class="col"><div class="panel"><p class="empty">Loading the Brazil tracker…</p></div></div>
+    <iframe id="deskBrazilFrame" src="/trackers/brazil/index.html" loading="lazy" title="Brazil Election and EWZ Tracker: policies, company exposure and developments" style="display:block;width:100%;height:1100px;border:0;background:#080f1c;border-radius:12px"></iframe>
+    <div id="btBody" class="col" aria-label="Additional imported Brazil research"></div>
   </section>
 
   <section id="view-board" role="tabpanel" aria-labelledby="tab-board" class="col" hidden>
@@ -1640,7 +1641,7 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
   function render() {
     var box = el("btBody"); if (!box) return;
     try {
-      if (!D) { box.innerHTML = '<div class="panel"><p class="empty">' + (started ? "The Claude tracker data was not included in the ZIP. Use Atlas’s existing Brazil tracker above, or import the original analysis/brazil-tracker record." : "Waiting for the local database…") + '</p></div>'; return; }
+      if (!D) { box.innerHTML = ""; return; }
       var openD = [].map.call(box.querySelectorAll("details"), function (x) { return x.open; }), y = window.scrollY, act = document.activeElement, keep = act && act.closest && act.closest("#view-tracker") ? (act.getAttribute("data-bt-co") || act.getAttribute("data-bt-f") || act.getAttribute("data-bt-topic") || act.getAttribute("data-bt-kind")) : null;
       box.innerHTML = overview() + candidates() + companies() + matrix() + feed() + glossary();
       [].forEach.call(box.querySelectorAll("details"), function (x, i) { if (openD[i]) x.open = true; });

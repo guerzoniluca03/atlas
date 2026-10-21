@@ -10,8 +10,8 @@ function readableDate(value:string){
   const date = match ? new Date(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}Z`) : new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
 }
-export default function CountryNews({country}:{country:string}){
-  const [topic,setTopic]=useState<Topic>('Conflict');
+export default function CountryNews({country,initialTopic='Conflict'}:{country:string;initialTopic?:Topic}){
+  const [topic,setTopic]=useState<Topic>(initialTopic);
   const [language,setLanguage]=useState<'English'|'All'>('English');
   const [result,setResult]=useState<Result|null>(null);
   const [loading,setLoading]=useState(false);

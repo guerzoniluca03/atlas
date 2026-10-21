@@ -308,7 +308,7 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
 
   <section class="panel" aria-label="Atlas local data controls" style="margin-bottom:12px">
 <h2>Your Event Desk in Atlas</h2><p class="hint">The ZIP contained the app, but no Claude database records. Create your own entries or import a JSON export. Events, calculators, theses and notes are stored only on this browser. No shared sync, scheduled price refresh, or assistant processing is connected.</p>
-<div class="toolbar"><button type="button" class="btn" id="deskExport">Export backup</button><button type="button" class="btn" id="deskImportButton">Import JSON</button><input type="file" id="deskImport" accept="application/json,.json" hidden><button type="button" class="btn" id="deskBrazil">Brazil / EWZ tracker</button></div><p id="deskStatus" class="hint" role="status"></p>
+<div class="toolbar"><label>Country / region<input id="deskCountry" type="search" list="deskCountries" placeholder="All countries" aria-label="Filter Event Desk events by country"></label><datalist id="deskCountries"></datalist><button type="button" class="btn" id="deskExport">Export backup</button><button type="button" class="btn" id="deskImportButton">Import JSON</button><input type="file" id="deskImport" accept="application/json,.json" hidden><button type="button" class="btn" id="deskBrazil">Brazil / EWZ tracker</button></div><p id="deskStatus" class="hint" role="status"></p>
 </section><div class="banner" id="banner" hidden></div>
 
   <nav class="tabs" role="tablist" aria-label="Views">
@@ -447,6 +447,8 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
   var events = {}, calcs = {}, chains = {}, quotes = null;
   var curCalc = null, cs = null;              // working copy of current calc
   var lastLocal = 0, pendingRemote = false, saveTimer = null, saving = Promise.resolve();
+  var deskParams = new URLSearchParams(window.location.search);
+  var countryFilter = (deskParams.get("country") || "").trim();
   var filter = "upcoming", editingEvent = null, confirmDel = null;
   var names = {};
   function el(id) { return document.getElementById(id); }
@@ -832,8 +834,11 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
   }
   function renderEvents() {
     var ids = Object.keys(events);
+    var countryNames = ["Brazil","Ukraine","Russia","Iran","China","Yemen","Algeria","Qatar","Egypt"].concat(ids.map(function(id){return events[id].country || "";})).filter(function(n){return n.trim();});
+    el("deskCountries").innerHTML = Array.from(new Set(countryNames)).sort().map(function(n){return '<option value="'+esc(n)+'"></option>';}).join("");
     var rows = ids.map(function (id) { return { id: id, e: events[id], dd: events[id].date ? dayDiff(events[id].date) : null }; });
     rows = rows.filter(function (r) {
+      if (countryFilter && String(r.e.country || "").trim().toLowerCase() !== countryFilter.toLowerCase()) return false;
       if (filter === "all") return true;
       if (r.dd !== null && r.dd < -1) return false;
       if (filter === "watching") return r.e.importance === "High";
@@ -844,7 +849,7 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
       if (a.dd === null) return (a.e.title || "").localeCompare(b.e.title || "");
       return a.dd - b.dd;
     });
-    if (!ids.length) { el("evTable").innerHTML = '<tbody><tr><td class="empty">No events yet. Use <b>Add event</b> to start the board.</td></tr></tbody>'; return; }
+    if (!rows.length) { el("evTable").innerHTML = '<tbody><tr><td class="empty">' + (countryFilter ? 'No saved events match ' + esc(countryFilter) + ' and the selected time/importance filter. Try All or add/import records.' : 'No events match the selected filter. Add or import records, or try All.') + '</td></tr></tbody>'; return; }
     var h = '<thead><tr><th>When</th><th>Event</th><th>Importance</th><th>Status</th><th>Tickers</th><th>Notes</th><th></th></tr></thead><tbody>';
     rows.forEach(function (r) {
       var e = r.e, id = r.id;
@@ -1326,7 +1331,18 @@ th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing
     saving=saving.then(function(){return db.doc('calcs/'+curCalc).set(body)});return saving;
   };
   // ---------------- boot ----------------
-  setTab(recall("desk-tab") || "events");
+  el("deskCountry").value = countryFilter;
+  function updateCountryScope(){
+    countryFilter = el("deskCountry").value.trim();
+    var brazil = !countryFilter || countryFilter.toLowerCase() === "brazil";
+    el("deskBrazil").hidden = !brazil;
+    if (!brazil && el("tab-tracker").getAttribute("aria-selected") === "true") setTab("events");
+    el("f-country").value = countryFilter;
+    renderEvents();
+  }
+  el("deskCountry").addEventListener("input",updateCountryScope);
+  setTab(deskParams.get("tab") || (countryFilter ? "events" : recall("desk-tab")) || "events");
+  updateCountryScope();
   el("evTable").innerHTML = '<tbody><tr><td class="empty">Loading the local board…</td></tr></tbody>';
   renderHeader();
   if (window.AtlasDesk && window.AtlasDesk.use) {

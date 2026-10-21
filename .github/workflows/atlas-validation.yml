@@ -15,5 +15,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsx tests/geojson-smoke.ts
+      - run: npx tsx tests/market-data.test.ts
       - run: npx tsc --noEmit
       - run: npm run build

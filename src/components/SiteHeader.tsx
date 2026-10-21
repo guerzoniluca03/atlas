@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {Earth} from 'lucide-react';
-const nav=[{href:'/',label:'Atlas'},{href:'/#markets',label:'Markets'},{href:'/#intelligence',label:'Intelligence'},{href:'/research',label:'Research'},{href:'/about',label:'About'},{href:'/contact',label:'Contact'}];
+const nav=[{href:'/',label:'Atlas'},{href:'/#markets',label:'Markets'},{href:'/#intelligence',label:'Intelligence'},{href:'/research',label:'Research'},{href:'/research/brazil',label:'Brazil / EWZ'},{href:'/about',label:'About'},{href:'/contact',label:'Contact'}];
 export default function SiteHeader(){
   const path=usePathname();
   return <header className="border-b border-[#26354b] bg-[#0c1625]/95 sticky top-0 z-40 backdrop-blur px-4 md:px-6 py-3">

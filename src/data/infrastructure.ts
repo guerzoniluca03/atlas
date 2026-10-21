@@ -28,8 +28,8 @@ export function validateAsset(asset: InfrastructureAsset): boolean {
         Boolean(s.label.trim()) && Number.isFinite(Date.parse(s.accessedAt));
     } catch { return false; }
   })) return false;
-  if (asset.ownership && (!asset.ownership.every(o => o.entity.trim() && (o.percentage === null || (Number.isFinite(o.percentage) && o.percentage >= 0 && o.percentage <= 100)) && /^https?:\\/\\//.test(o.sourceUrl) && Number.isFinite(Date.parse(o.asOf))) || asset.ownership.reduce((total,o)=>total+(o.percentage??0),0)>100.01)) return false;
-  if (asset.risk && (!asset.risk.rationale.trim() || !Number.isFinite(Date.parse(asset.risk.assessedAt)) || !asset.risk.sourceUrls.every(u=>/^https?:\\/\\//.test(u)))) return false;
+  if (asset.ownership && (!asset.ownership.every(o => o.entity.trim() && (o.percentage === null || (Number.isFinite(o.percentage) && o.percentage >= 0 && o.percentage <= 100)) && /^https?:\/\//.test(o.sourceUrl) && Number.isFinite(Date.parse(o.asOf))) || asset.ownership.reduce((total,o)=>total+(o.percentage??0),0)>100.01)) return false;
+  if (asset.risk && (!asset.risk.rationale.trim() || !Number.isFinite(Date.parse(asset.risk.assessedAt)) || !asset.risk.sourceUrls.every(u=>/^https?:\/\//.test(u)))) return false;
   if (asset.capacity && (!Number.isFinite(asset.capacity.value) || asset.capacity.value < 0 || (asset.capacity.asOf && !Number.isFinite(Date.parse(asset.capacity.asOf))))) return false;
   if (asset.route && (asset.route.length < 2 || !asset.route.every(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180))) return false;
   if (asset.route && asset.kind !== 'Oil pipeline' && asset.kind !== 'Gas pipeline') return false;

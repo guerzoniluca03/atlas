@@ -1,0 +1,1681 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Event Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+
+
+
+<style>
+/* Layout: a shared trading-desk sheet. Tabs switch between the event board (a dated table) and per-event calculators (inputs left, results right). */
+:root {
+  --paper: #f2f4f3;
+  --surface: #ffffff;
+  --ink: #17211d;
+  --muted: #5b6963;
+  --line: #d7dedb;
+  --chip: #e8edea;
+  --accent: #1f5c8a;
+  --o1: #1f5c8a; --o2: #a8661a; --o3: #6b4fa0; --o4: #1c7c78; --o5: #b0476b;
+  --s1: #2a6cc4; --s2: #b5651d; --s3: #7a55c2;
+  --good: #1d7a4b;
+  --bad: #b23b3b;
+  --warn: #9a6512;
+  --high: #b23b3b;
+  --med: #9a6512;
+  --low: #5b6963;
+  --font-ui: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1312; --surface: #151c1a; --ink: #e5ebe8; --muted: #93a29b; --line: #2a3532; --chip: #1f2825;
+    --accent: #6fa9d8; --o1: #6fa9d8; --o2: #e0a253; --o3: #a98ce0; --o4: #4fbfb9; --o5: #e57fa3; --s1: #3f86d9; --s2: #c27f2c; --s3: #8c6ad6;
+    --good: #4fc28b; --bad: #e57373; --warn: #e2a84f; --high: #e57373; --med: #e2a84f; --low: #93a29b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e1312; --surface: #151c1a; --ink: #e5ebe8; --muted: #93a29b; --line: #2a3532; --chip: #1f2825;
+  --accent: #6fa9d8; --o1: #6fa9d8; --o2: #e0a253; --o3: #a98ce0; --o4: #4fbfb9; --o5: #e57fa3; --s1: #3f86d9; --s2: #c27f2c; --s3: #8c6ad6;
+  --good: #4fc28b; --bad: #e57373; --warn: #e2a84f; --high: #e57373; --med: #e2a84f; --low: #93a29b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1340px; margin: 0 auto; padding-block: 22px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.sub { color: var(--muted); margin: 3px 0 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--muted); align-items: center; }
+.meta .num { color: var(--ink); }
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
+h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
+.num, input[type=number], td.n, th.n { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+button { font: inherit; cursor: pointer; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], input[type=date], select, textarea { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; font-size: 13px; min-width: 0; }
+input[type=number] { width: 72px; text-align: right; font-family: var(--font-num); }
+input.w-sm { width: 62px; }
+input[type=text] { width: 100%; }
+input:disabled, select:disabled, textarea:disabled { opacity: 0.6; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tab { border: 0; background: transparent; padding: 8px 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.banner { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); color: var(--ink); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 12px; font-size: 12px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.primary:hover { color: var(--surface); filter: brightness(1.08); }
+.btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+.linkbtn { border: 0; background: transparent; color: var(--accent); padding: 0; font-size: 12px; font-weight: 600; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 5px 11px; font-size: 12px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; vertical-align: bottom; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.ev td { font-size: 13px; }
+.ev .when { white-space: nowrap; }
+.ev .when b { display: block; font-weight: 600; }
+.ev .when span { font-size: 12px; color: var(--muted); font-family: var(--font-num); }
+.ev .when span.soon { color: var(--accent); font-weight: 600; }
+.ev tr.past td { opacity: 0.55; }
+.ev .title { font-weight: 600; }
+.ev .ctry { font-size: 12px; color: var(--muted); }
+.ev select { font-size: 12px; padding: 3px 5px; }
+.imp-High { color: var(--high); font-weight: 600; }
+.imp-Medium { color: var(--med); font-weight: 600; }
+.imp-Low { color: var(--low); }
+.tick { display: inline-flex; gap: 5px; align-items: baseline; background: var(--chip); border-radius: 999px; padding: 2px 8px; font-size: 12px; margin: 0 4px 4px 0; white-space: nowrap; }
+.tick b { font-weight: 600; }
+.tick .num { font-size: 11px; }
+.ev textarea { width: 100%; min-width: 180px; min-height: 34px; resize: vertical; font-size: 12px; }
+.rowact { display: flex; gap: 10px; white-space: nowrap; }
+.form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.form .span2 { grid-column: span 2; }
+.form .actions { display: flex; gap: 8px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+
+.calcpick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.calcpick button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 14px; font-size: 13px; }
+.calcpick button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stat { background: var(--surface); padding: 13px 15px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-family: var(--font-num); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .v.small { font-family: var(--font-ui); font-size: 15px; font-weight: 600; }
+.stat .d { font-size: 12px; color: var(--muted); }
+.verdict { grid-column: 1 / -1; background: var(--surface); padding: 10px 15px; font-size: 13px; }
+.verdict b { color: var(--accent); }
+.grid { display: grid; grid-template-columns: minmax(0, 410px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.outcome { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ohead { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.ohead .sw { width: 10px; height: 10px; border-radius: 3px; }
+.ohead input[type=text] { font-weight: 600; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 58px 52px 20px; gap: 6px; align-items: center; }
+.srow.head { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.srow .out { font-family: var(--font-num); font-size: 12px; color: var(--muted); text-align: right; }
+.del { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px; border-radius: 4px; }
+.del:hover { color: var(--bad); }
+.add { align-self: flex-start; border: 1px dashed var(--line); background: transparent; border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+.add:hover { border-color: var(--accent); color: var(--accent); }
+.sumnote { font-size: 12px; color: var(--muted); }
+.sumnote.warn { color: var(--warn); }
+.numin { display: inline-flex; align-items: center; gap: 4px; }
+.field { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.field label { min-width: 0; }
+.dist { display: flex; flex-direction: column; gap: 4px; }
+.drow { display: grid; grid-template-columns: 104px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 12px; }
+.drow .lbl { font-family: var(--font-num); color: var(--muted); }
+.drow .bar { display: block; height: 12px; border-radius: 3px; }
+.drow .p { font-family: var(--font-num); text-align: right; }
+details.panel > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 15px; }
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary::after { content: "Show"; font-weight: 500; font-size: 12px; color: var(--accent); }
+details.panel[open] > summary::after { content: "Hide"; }
+.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.chains { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.chain td, .chain th { padding: 3px 5px; vertical-align: middle; }
+.chain input[type=number] { width: 58px; padding: 2px 4px; font-size: 12px; }
+.chain input.ovr { border-color: var(--warn); }
+.strat td { font-size: 13px; vertical-align: middle; }
+.strat .name { font-weight: 600; }
+.strat .desc { font-size: 12px; color: var(--muted); }
+.strat tr.l3 td { background: color-mix(in srgb, var(--warn) 5%, transparent); }
+.strat tr.best td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.chipl { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--muted); white-space: nowrap; margin-left: 6px; vertical-align: 1px; }
+.chipl.l3 { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.strikes { display: flex; flex-wrap: wrap; gap: 6px; }
+.strikes label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.strikes select { padding: 3px 5px; font-family: var(--font-num); font-size: 12px; }
+.evcell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.evbar { width: 54px; height: 8px; background: var(--chip); border-radius: 4px; position: relative; overflow: hidden; flex: none; }
+.evbar i { position: absolute; top: 0; bottom: 0; }
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+.err { color: var(--warn); font-size: 12px; }
+.matrix td { vertical-align: middle; }
+.matrix td.n { font-size: 12px; }
+.matrix th .mv, .matrix th .pr { display: block; font-family: var(--font-num); text-transform: none; letter-spacing: 0; }
+.matrix th .mv { color: var(--ink); }
+.matrix th .pr { font-weight: 400; }
+.tagv { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.tagv.rich { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.tagv.cheap { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.tagv.fair { background: var(--chip); color: var(--muted); }
+.wide { color: var(--warn); font-size: 11px; }
+.notes { color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 6px; max-width: 920px; }
+.notes p { margin: 0; }
+
+/* EWZ & the real */
+.lede { font-size: 13px; margin: 0; max-width: 860px; }
+.lede b { font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+.legend i.blk { height: 10px; width: 12px; border-radius: 3px; }
+.chartbox { position: relative; }
+.chartbox svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chartbox text { font-family: var(--font-num); font-size: 11px; }
+.tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); min-width: 190px; z-index: 2; }
+.tip b { display: block; margin-bottom: 4px; }
+.tip .r { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.tip .r span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.tip .r i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+.tip .num { font-size: 12px; }
+.decomp { display: flex; flex-direction: column; gap: 14px; }
+.drow2 { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
+.drow2 .lbl { font-size: 13px; font-weight: 600; }
+.drow2 .lbl span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.dtrack { display: flex; align-items: center; gap: 2px; height: 22px; }
+.dseg { height: 22px; border-radius: 4px; flex: none; }
+.dtot { font-family: var(--font-num); font-size: 13px; font-weight: 600; margin-left: 8px; white-space: nowrap; }
+.dparts { grid-column: 2; font-size: 12px; color: var(--muted); font-family: var(--font-num); }
+.hold td { font-size: 13px; vertical-align: middle; }
+.hold .nm { font-weight: 600; }
+.hold .sub2 { font-size: 11px; color: var(--muted); }
+.hold td.n .sub2 { font-family: var(--font-num); }
+.expb { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+.expb.Exporter { background: color-mix(in srgb, var(--s2) 16%, transparent); color: var(--ink); }
+.expb.Mixed { background: color-mix(in srgb, var(--s3) 16%, transparent); color: var(--ink); }
+.expnote { font-size: 11px; color: var(--muted); max-width: 260px; margin-top: 3px; white-space: normal; }
+.cbar { display: inline-block; width: 44px; height: 8px; border-radius: 4px; background: var(--chip); position: relative; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.cbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s1); border-radius: 4px; }
+th .th2 { display: block; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.srcs { font-size: 12px; color: var(--muted); margin: 0; padding-left: 18px; }
+.srcs a { color: var(--accent); }
+
+/* Theses */
+.thcard { gap: 16px; }
+.thtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.thtop h2 { font-size: 18px; }
+.thchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.thchips .chipl { margin-left: 0; }
+.chipl.Draft { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.chipl.Active { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.trade { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+.trade p { margin: 0 0 4px; }
+.trade p:last-child { margin: 0; }
+.thgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+.thsec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.thsec.wide2 { grid-column: 1 / -1; }
+.thsec ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.thsec li { margin: 0 0 6px; }
+.thsec p { margin: 0; font-size: 13px; }
+.livehd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.thform { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.thform label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.thform .full { grid-column: 1 / -1; }
+.thform .half { grid-column: span 2; }
+.thform textarea { width: 100%; min-height: 120px; resize: vertical; font-size: 13px; line-height: 1.45; }
+.thform textarea.short { min-height: 70px; }
+.thact { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* Board */
+.tab .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 11px; line-height: 18px; text-align: center; font-family: var(--font-num); }
+.composer { display: flex; flex-direction: column; gap: 10px; }
+.composer textarea { width: 100%; min-height: 76px; resize: vertical; font-size: 14px; line-height: 1.45; }
+.crow { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.crow .left { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.crow label { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.swatches { display: inline-flex; gap: 6px; }
+.swatches button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); padding: 0; }
+.swatches button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.nk-sun { --nbg: color-mix(in srgb, #e8b62c 22%, var(--surface)); }
+.nk-sky { --nbg: color-mix(in srgb, #3f86d9 16%, var(--surface)); }
+.nk-mint { --nbg: color-mix(in srgb, #2fa36b 16%, var(--surface)); }
+.nk-rose { --nbg: color-mix(in srgb, #d0587e 15%, var(--surface)); }
+.nk-plain { --nbg: var(--surface); }
+.swatches button { background: var(--nbg); }
+.boardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.note { background: var(--nbg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.note.pinned { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.note .body { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note .nmeta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.note .nmeta b { color: var(--ink); font-weight: 600; }
+.note .nact { display: flex; gap: 12px; flex-wrap: wrap; }
+.note .tagc { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.note .pin { font-size: 11px; font-weight: 600; color: var(--ink); }
+.note textarea { width: 100%; min-height: 80px; font-size: 14px; }
+.note.isnew { box-shadow: 0 0 0 2px var(--accent); }
+.note .reply { border-top: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent); padding-top: 8px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note .reply b { display: block; font-size: 12px; margin-bottom: 2px; }
+.rq { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+.rq.open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.rq.done { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.rq.needs-chat, .rq.declined { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .thgrid { grid-template-columns: minmax(0, 1fr); }
+  .thform { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .settings, .chains { grid-template-columns: minmax(0, 1fr); }
+  .drow2 { grid-template-columns: minmax(0, 1fr); }
+  .dparts { grid-column: 1; }
+  .thform { grid-template-columns: minmax(0, 1fr); }
+  .thform .half { grid-column: 1 / -1; }
+  .srow { grid-template-columns: minmax(0, 1fr) 62px 52px 48px 18px; }
+  input[type=number] { width: 62px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Event Desk</h1>
+      <p class="sub">Political and macro events we're watching, with odds-driven trade math. Atlas edition: edits are saved on this browser only.</p>
+    </div>
+    <div class="meta">
+      <span id="who"></span>
+      <span>Prices as of <span class="num" id="asof">—</span></span>
+    </div>
+  </header>
+
+  <section class="panel" aria-label="Atlas local data controls" style="margin-bottom:12px">
+<h2>Your Event Desk in Atlas</h2><p class="hint">The ZIP contained the app, but no Claude database records. Create your own entries or import a JSON export. Events, calculators, theses and notes are stored only on this browser. No shared sync, scheduled price refresh, or assistant processing is connected.</p>
+<div class="toolbar"><button type="button" class="btn" id="deskExport">Export backup</button><button type="button" class="btn" id="deskImportButton">Import JSON</button><input type="file" id="deskImport" accept="application/json,.json" hidden><a class="btn" href="/research/brazil" target="_top">Atlas Brazil tracker ↗</a></div><p id="deskStatus" class="hint" role="status"></p>
+</section><div class="banner" id="banner" hidden></div>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" id="tab-events" aria-selected="true" aria-controls="view-events">Events</button>
+    <button class="tab" role="tab" id="tab-calc" aria-selected="false" aria-controls="view-calc">Calculators</button>
+    <button class="tab" role="tab" id="tab-fx" aria-selected="false" aria-controls="view-fx">EWZ &amp; the real</button>
+    <button class="tab" role="tab" id="tab-tracker" aria-selected="false" aria-controls="view-tracker">Brazil tracker</button>
+    <button class="tab" role="tab" id="tab-thesis" aria-selected="false" aria-controls="view-thesis">Theses</button>
+    <button class="tab" role="tab" id="tab-board" aria-selected="false" aria-controls="view-board">Board<span class="badge" id="boardBadge" hidden></span></button>
+  </nav>
+
+  <section id="view-events" role="tabpanel" aria-labelledby="tab-events" class="col">
+    <div class="panel">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-filter="upcoming" aria-pressed="true">Upcoming</button>
+          <button type="button" data-filter="watching" aria-pressed="false">High importance</button>
+          <button type="button" data-filter="all" aria-pressed="false">All</button>
+        </div>
+        <button type="button" class="btn primary" id="addEventBtn">Add event</button>
+      </div>
+      <form id="eventForm" class="form" hidden>
+        <label class="span2">Event<input type="text" id="f-title" required placeholder="e.g. Chile presidential runoff"></label>
+        <label>Date<input type="date" id="f-date"></label>
+        <label>Country / region<input type="text" id="f-country" placeholder="Chile"></label>
+        <label>Tickers<input type="text" id="f-tickers" placeholder="ECH, COPX"></label>
+        <label>Importance<select id="f-imp"><option>High</option><option selected>Medium</option><option>Low</option></select></label>
+        <div class="actions"><button type="submit" class="btn primary">Save event</button><button type="button" class="btn" id="cancelEvent">Cancel</button></div>
+        <p class="hint span2" style="grid-column:1/-1">Leave the date empty for ongoing situations. Ticker prices require a dated import; no automatic equity refresh is connected.</p>
+      </form>
+      <div class="tablewrap"><table class="ev" id="evTable"></table></div>
+    </div>
+  </section>
+
+  <section id="view-calc" role="tabpanel" aria-labelledby="tab-calc" class="col" hidden>
+    <div class="toolbar">
+      <div class="calcpick" id="calcPick" role="group" aria-label="Calculator"></div>
+      <span class="hint" id="calcEdited"></span>
+    </div>
+    <details class="panel"><summary>Create a calculator / enter quotes</summary>
+<form id="deskCalcForm" class="form" style="margin-top:16px"><label class="span2">Calculator title<input id="deskCalcTitle" required maxlength="120" placeholder="e.g. Brazil runoff scenario"></label><label>Ticker<input id="deskCalcTicker" required pattern="[A-Za-z0-9.^=\-]{1,20}" placeholder="EWZ"></label><label>Spot assumption ($)<input id="deskCalcSpot" required type="number" min="0.01" step="any"></label><label>Event date<input id="deskCalcDate" type="date" required></label><label>Option expiry / horizon<input id="deskCalcExpiry" type="date" required></label><div class="actions"><button type="submit" class="btn primary">Create calculator</button></div><p class="hint span2">New calculators start with two editable 50/50 outcomes and zero moves. These are input defaults, not forecasts. Enter your own assumptions.</p></form>
+<form id="deskQuoteForm" class="form" style="margin-top:16px"><label>Option type<select id="deskQuoteSide"><option value="c">Call</option><option value="p">Put</option></select></label><label>Strike ($)<input id="deskQuoteStrike" required type="number" min="0.01" step="any"></label><label>Bid ($)<input id="deskQuoteBid" required type="number" min="0" step="any"></label><label>Ask ($)<input id="deskQuoteAsk" required type="number" min="0" step="any"></label><div class="actions"><button type="submit" class="btn">Add quote to selected calculator</button></div><p class="hint span2">Manual inputs are assumptions. This does not fetch a broker quote. Add both calls and puts to compare options.</p></form><p id="deskCalcStatus" class="hint" role="status"></p></details><section class="summary" id="summary" aria-live="polite"></section>
+    <div class="grid">
+      <div class="col">
+        <section class="panel" aria-labelledby="odds-h">
+          <div class="panel-head"><h2 id="odds-h">Your odds</h2><p class="hint" id="horizonHint"></p></div>
+          <div id="outcomes"></div>
+          <button type="button" class="add" id="addOutcome">Add an outcome</button>
+          <div class="field"><label for="c-drift">Background market move, all scenarios (%)</label><input id="c-drift" type="number" step="0.5" data-c="drift"></div>
+          <div class="field"><label for="c-sd">Uncertainty around each scenario (± %)</label><input id="c-sd" type="number" step="0.5" min="0" data-c="sd"></div>
+          <div><h3 style="margin-bottom:8px">Your distribution at the horizon</h3><div class="dist" id="dist"></div></div>
+        </section>
+        <details class="panel" id="prices">
+          <summary>Prices and costs</summary>
+          <p class="hint" id="chainNote"></p>
+          <div class="settings">
+            <div class="field"><label for="c-spot">Spot override ($)</label><input id="c-spot" type="number" step="0.01" data-c="spotOverride" placeholder="live"></div>
+            <div class="field"><label for="c-fill">Fill assumption</label><select id="c-fill" data-c="fill"><option value="mid">Mid ± slippage</option><option value="cross">Pay ask, sell at bid</option></select></div>
+            <div class="field"><label for="c-slip">Slippage per leg ($/share)</label><input id="c-slip" type="number" step="0.01" min="0" data-c="slip"></div>
+            <div class="field"><label for="c-comm">Commission per contract ($)</label><input id="c-comm" type="number" step="0.05" min="0" data-c="comm"></div>
+            <div class="field"><label for="c-postIV">Back-month implied vol after the event (%)</label><input id="c-postIV" type="number" step="1" min="1" data-c="postIV"></div>
+            <div class="field"><label for="c-normVol">Normal volatility (%)</label><input id="c-normVol" type="number" step="1" min="1" data-c="normVol"></div>
+            <div class="field"><label for="c-gap">Ordinary trading days between pre-event and event expiries</label><input id="c-gap" type="number" step="1" min="0" data-c="gapDays"></div>
+            <div class="field"><label for="c-rate">Interest rate (%)</label><input id="c-rate" type="number" step="0.1" data-c="rate"></div>
+          </div>
+          <p class="hint">Typing a bid or ask overrides the imported quote on this browser (orange border). <button type="button" class="linkbtn" id="clearOvr">Clear all overrides</button></p>
+          <div class="chains"><div class="tablewrap"><table class="chain" id="chainC"></table></div><div class="tablewrap"><table class="chain" id="chainP"></table></div></div>
+        </details>
+      </div>
+      <div class="col">
+        <section class="panel" aria-labelledby="strat-h">
+          <div class="panel-head"><h2 id="strat-h">Strategies, per 100 shares or one contract per leg</h2><p class="hint">Broker approval and margin rules vary. Figures use model assumptions; eligibility is not verified.</p></div>
+          <div class="tablewrap"><table class="strat" id="strat"></table></div>
+        </section>
+        <section class="panel" aria-labelledby="mx-h">
+          <div class="panel-head"><h2 id="mx-h">Profit or loss in each scenario</h2><p class="hint">After costs, at the horizon.</p></div>
+          <div class="tablewrap"><table class="matrix" id="matrix"></table></div>
+        </section>
+        <section class="panel" aria-labelledby="fv-h" id="fvPanel">
+          <div class="panel-head"><h2 id="fv-h">Option prices vs your odds</h2><p class="hint">Fair value = average payoff at expiry under your scenarios.</p></div>
+          <div class="tablewrap"><table id="fair"></table></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-fx" role="tabpanel" aria-labelledby="tab-fx" class="col" hidden>
+    <div id="fxBody" class="col"><div class="panel"><p class="empty">Loading the Brazil analysis…</p></div></div>
+  </section>
+
+  <section id="view-tracker" role="tabpanel" aria-labelledby="tab-tracker" class="col" hidden>
+    <div id="btBody" class="col"><div class="panel"><p class="empty">Loading the Brazil tracker…</p></div></div>
+  </section>
+
+  <section id="view-board" role="tabpanel" aria-labelledby="tab-board" class="col" hidden>
+    <div class="panel composer" id="composer">
+      <div class="panel-head"><h2>Ideas and comments</h2><p class="hint">Notes stay on this browser. The Research request tag is a label only; it does not message an assistant or run a scheduled task.</p></div>
+      <label for="nText" class="hint" style="margin:0">New note</label>
+      <textarea id="nText" placeholder="Jot down an idea, a question for the group, or a research question…"></textarea>
+      <div class="crow">
+        <div class="left">
+          <label>About<select id="nTag"></select></label>
+          <span class="swatches" role="group" aria-label="Note colour" id="nColors"></span>
+        </div>
+        <div class="thact"><span class="hint">Ctrl/⌘ + Enter to post</span><button type="button" class="btn primary" id="nPost">Post note</button></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Filter notes" id="nFilter"></div>
+      <span class="hint" id="nCount"></span>
+    </div>
+    <div id="boardList" class="boardgrid"></div>
+  </section>
+
+  <section id="view-thesis" role="tabpanel" aria-labelledby="tab-thesis" class="col" hidden>
+    <div class="toolbar">
+      <p class="hint">One thesis per trade: why it should work, what it relies on, and what would prove it wrong. Saved on this browser.</p>
+      <button type="button" class="btn primary" id="thAdd">Add a thesis</button>
+    </div>
+    <div id="thList" class="col"><div class="panel"><p class="empty">Loading theses…</p></div></div>
+  </section>
+
+  <section class="notes">
+    <p>No scheduled equity or options feed is connected in Atlas. Imported quotes retain their source timestamps; manually entered quotes are assumptions. Option strategies are valued at the event expiry; the calendar's back month uses Black-Scholes at the implied vol you set. Short-share capital assumes a 50% margin deposit and ignores borrow fees.</p>
+    <p>For thinking through trades, not a recommendation. All edits stay on this browser. Export a backup to move your work; this does not synchronize with Claude or other users.</p>
+  </section>
+</div>
+
+<script src="storage.js"></script>
+<script>
+(function () {
+  "use strict";
+  // ---------------- state ----------------
+  var db = null, userNs = null, myId = null, readOnly = false;
+  var events = {}, calcs = {}, chains = {}, quotes = null;
+  var curCalc = null, cs = null;              // working copy of current calc
+  var lastLocal = 0, pendingRemote = false, saveTimer = null, saving = Promise.resolve();
+  var filter = "upcoming", editingEvent = null, confirmDel = null;
+  var names = {};
+  function el(id) { return document.getElementById(id); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  // ---------------- formatting ----------------
+  function money(v, sign) {
+    var a = Math.abs(v);
+    if (Math.round(a) === 0) return "$0";
+    var s = Math.round(a).toLocaleString("en-US");
+    return (v < 0 ? "−$" : (sign ? "+$" : "$")) + s;
+  }
+  function pct(v, d) { return (v * 100).toFixed(d == null ? 0 : d) + "%"; }
+  function signPct(v, d) { var t = Math.abs(v).toFixed(d == null ? 1 : d) + "%"; return (v > 0.00001 ? "+" : (v < -0.00001 ? "−" : "")) + t; }
+  function cls(v) { return v > 0.5 ? "pos" : (v < -0.5 ? "neg" : ""); }
+  function ago(iso) {
+    if (!iso) return "";
+    var s = (Date.now() - Date.parse(iso)) / 1000;
+    if (!(s >= 0)) return "";
+    if (s < 90) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " d ago";
+  }
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dayDiff(iso) {
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var p = iso.split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return Math.round((d - t) / 86400000);
+  }
+  function fmtDate(iso) { var p = iso.split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]); return DOW[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); }
+
+  // ---------------- math ----------------
+  function erf(x) { var s = x < 0 ? -1 : 1; x = Math.abs(x); var t = 1 / (1 + 0.3275911 * x); var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+  function ncdf(x) { return 0.5 * (1 + erf(x / Math.SQRT2)); }
+  function bs(S, K, T, vol, r, isCall) {
+    if (S <= 0) return isCall ? 0 : K * Math.exp(-r * T);
+    if (T <= 0 || vol <= 0) return Math.max(isCall ? S - K : K - S, 0);
+    var d1 = (Math.log(S / K) + (r + vol * vol / 2) * T) / (vol * Math.sqrt(T)), d2 = d1 - vol * Math.sqrt(T);
+    return isCall ? S * ncdf(d1) - K * Math.exp(-r * T) * ncdf(d2) : K * Math.exp(-r * T) * ncdf(-d2) - S * ncdf(-d1);
+  }
+  var GH = [[0, 0.4571429], [1.1544054, 0.2401231], [-1.1544054, 0.2401231], [2.3667594, 0.0307571], [-2.3667594, 0.0307571], [3.7504397, 0.0005482], [-3.7504397, 0.0005482]];
+
+  // ---------------- chain helpers ----------------
+  function okey(t, k) { return t + "_" + String(k).replace(".", "-"); }
+  function liveChain() { return chains[curCalc] || null; }
+  function spotNow() {
+    if (cs && +cs.spotOverride > 0) return +cs.spotOverride;
+    var ch = liveChain(); if (ch && ch.spot) return ch.spot;
+    var q = quotes && quotes.q && cs && quotes.q[cs.ticker]; return q ? q.px : (cs && cs.lastSpot) || 0;
+  }
+  function chainMap(side, which) {
+    var ch = liveChain(), m = {};
+    var rows = ch ? (which === "back" ? (ch.back ? ch.back[side] : []) : ch[side]) : [];
+    (rows || []).forEach(function (r) { m[String(r[0])] = [r[1], r[2]]; });
+    if (which !== "back" && cs && cs.ovr) {
+      Object.keys(cs.ovr).forEach(function (k) {
+        if (k.charAt(0) !== side) return;
+        var K = String(+k.slice(2).replace("-", "."));
+        m[K] = cs.ovr[k];
+      });
+    }
+    return m;
+  }
+  function strikes(map) { return Object.keys(map).sort(function (a, b) { return a - b; }); }
+  function nearest(list, target) { var best = null, bd = 1e9; list.forEach(function (k) { var d = Math.abs(+k - target); if (d < bd) { bd = d; best = k; } }); return best; }
+  function mid(q) { return (q[0] + q[1]) / 2; }
+
+  // ---------------- strategies ----------------
+  var STRATS = [
+    { key: "shares", lvl: 2, name: "Long 100 shares", desc: "Plain position, for comparison", params: [], legs: function () { return [{ t: "s", q: 1 }]; } },
+    { key: "short", lvl: 0, name: "Short 100 shares", desc: "Needs a margin account, not an options level", params: [], legs: function () { return [{ t: "s", q: -1 }]; } },
+    { key: "buywrite", lvl: 2, opt: true, name: "Buy-write", desc: "Own 100 shares, sell a call", params: [["kc", "c", "Sell call", 1.0]], legs: function (p) { return [{ t: "s", q: 1 }, { t: "c", k: p.kc, q: -1 }]; } },
+    { key: "collar", lvl: 2, opt: true, name: "Collar", desc: "Own 100 shares, sell a call, buy a put", params: [["kc", "c", "Sell call", 1.0], ["kp", "p", "Buy put", 0.91]], legs: function (p) { return [{ t: "s", q: 1 }, { t: "c", k: p.kc, q: -1 }, { t: "p", k: p.kp, q: 1 }]; } },
+    { key: "csp", lvl: 2, opt: true, name: "Cash-secured put", desc: "Sell a put with cash set aside", params: [["kp", "p", "Sell put", 1.0]], legs: function (p) { return [{ t: "p", k: p.kp, q: -1 }]; } },
+    { key: "longput", lvl: 2, opt: true, name: "Long put", desc: "Pays in a sell-off", params: [["kp", "p", "Buy put", 0.91]], legs: function (p) { return [{ t: "p", k: p.kp, q: 1 }]; } },
+    { key: "longcall", lvl: 2, opt: true, name: "Long call", desc: "Pays in a rally", params: [["kc", "c", "Buy call", 1.05]], legs: function (p) { return [{ t: "c", k: p.kc, q: 1 }]; } },
+    { key: "straddle", lvl: 2, opt: true, name: "Long straddle", desc: "Pays if the move beats what is priced", params: [["k", "cp", "Strike", 1.0]], legs: function (p) { return [{ t: "c", k: p.k, q: 1 }, { t: "p", k: p.k, q: 1 }]; } },
+    { key: "cash", lvl: 2, name: "Stay in cash", desc: "No position", params: [], legs: function () { return []; } },
+    { key: "ironfly", lvl: 3, opt: true, name: "Short iron butterfly", desc: "Sell the centre call and put, buy both wings", params: [["k", "cp", "Centre", 1.0], ["kcw", "c", "Call wing", 1.10], ["kpw", "p", "Put wing", 0.88]],
+      check: function (p) { return (+p.kcw > +p.k && +p.kpw < +p.k) ? "" : "Wings must sit above and below the centre."; },
+      legs: function (p) { return [{ t: "c", k: p.k, q: -1 }, { t: "p", k: p.k, q: -1 }, { t: "c", k: p.kcw, q: 1 }, { t: "p", k: p.kpw, q: 1 }]; } },
+    { key: "pcs", lvl: 3, opt: true, name: "Put credit spread", desc: "Sell a put, buy a lower put", params: [["kh", "p", "Sell put", 1.0], ["kl", "p", "Buy put", 0.91]],
+      check: function (p) { return (+p.kl < +p.kh) ? "" : "The bought put must be below the sold put."; },
+      legs: function (p) { return [{ t: "p", k: p.kh, q: -1 }, { t: "p", k: p.kl, q: 1 }]; } },
+    { key: "calendar", lvl: 3, opt: true, back: true, name: "Straddle calendar", desc: "Sell the event-expiry straddle, buy the back-month straddle", params: [["k", "cpb", "Strike", 1.0]],
+      legs: function (p) { return [{ t: "c", k: p.k, q: -1 }, { t: "p", k: p.k, q: -1 }, { t: "bc", k: p.k, q: 1 }, { t: "bp", k: p.k, q: 1 }]; } }
+  ];
+  function paramStrikes(kind, C, P, BC, BP) {
+    if (kind === "c") return strikes(C);
+    if (kind === "p") return strikes(P);
+    if (kind === "cp") return strikes(C).filter(function (k) { return P[k]; });
+    return strikes(C).filter(function (k) { return P[k] && BC[k] && BP[k]; });
+  }
+  function daysBetween(a, b) { if (!a || !b) return 0; return Math.max(0, (Date.parse(b) - Date.parse(a)) / 86400000); }
+
+  function scenarios(spot) {
+    var outs = cs.outcomes || [];
+    var tot = outs.reduce(function (a, o) { return a + Math.max(0, +o.p || 0); }, 0);
+    var res = [], sd = Math.max(0, +cs.sd || 0) / 100, dr = 1 + (+cs.drift || 0) / 100;
+    outs.forEach(function (o, oi) {
+      var po = tot > 0 ? Math.max(0, +o.p || 0) / tot : 0;
+      var sh = (o.scen || []).reduce(function (a, s) { return a + Math.max(0, +s.share || 0); }, 0);
+      (o.scen || []).forEach(function (s) {
+        var p = sh > 0 ? po * Math.max(0, +s.share || 0) / sh : 0;
+        var mv = (+s.move || 0) / 100;
+        res.push({ id: s.id, oi: oi, oname: o.name, label: s.label, move: +s.move || 0, p: p, S: spot * (1 + mv) * dr,
+          pts: GH.map(function (g) { return { S: Math.max(0.01, spot * (1 + mv + sd * g[0]) * dr), w: g[1] }; }) });
+      });
+    });
+    return res;
+  }
+
+  function evalStrat(d, sc, spot, M) {
+    var p = (cs.sp && cs.sp[d.key]) || {};
+    var legs = d.legs(p), entry = [], comm = 0, cash0 = 0, hasStock = false;
+    if (d.check) { var msg = d.check(p); if (msg) return { err: msg }; }
+    for (var i = 0; i < legs.length; i++) {
+      var leg = legs[i];
+      if (leg.t === "s") { entry.push(spot); cash0 -= spot * 100 * leg.q; hasStock = true; continue; }
+      var q = leg.t === "c" ? M.C[leg.k] : leg.t === "p" ? M.P[leg.k] : leg.t === "bc" ? M.BC[leg.k] : M.BP[leg.k];
+      if (!q) return { err: "No quote for the $" + leg.k + " strike." };
+      var buying = leg.q > 0, px = cs.fill === "cross" ? (buying ? q[1] : q[0]) : (buying ? mid(q) + (+cs.slip || 0) : Math.max(0, mid(q) - (+cs.slip || 0)));
+      entry.push(px); cash0 -= px * 100 * leg.q;
+      comm += Math.abs(leg.q) * (+cs.comm || 0) * ((leg.t === "bc" || leg.t === "bp") ? 2 : 1);
+    }
+    var Tb = daysBetween(M.exp, M.backExp) / 365, vol = (+cs.postIV || 40) / 100, r = (+cs.rate || 0) / 100;
+    function val(leg, S) {
+      var k = +leg.k;
+      if (leg.t === "s") return S;
+      if (leg.t === "c") return Math.max(S - k, 0);
+      if (leg.t === "p") return Math.max(k - S, 0);
+      return bs(S, k, Tb, vol, r, leg.t === "bc");
+    }
+    function pnlAt(S) { var v = 0; for (var j = 0; j < legs.length; j++) v += legs[j].q * 100 * (val(legs[j], S) - entry[j]); return v - comm; }
+    var pp = 0;
+    var pnl = sc.map(function (s) { return s.pts.reduce(function (a, pt) { var v = pnlAt(pt.S); if (v > 0.005) pp += s.p * pt.w; return a + pt.w * v; }, 0); });
+    var ev = sc.reduce(function (a, s, i) { return a + s.p * pnl[i]; }, 0);
+    var capital;
+    if (d.key === "cash") capital = 0;
+    else if (d.key === "short") capital = spot * 100 * 0.5;
+    else if (hasStock) capital = Math.max(0, -cash0) + comm;
+    else { var worst = 0; for (var S = 0; S <= spot * 2.5; S += spot / 400) worst = Math.min(worst, pnlAt(S)); capital = Math.max(-cash0 + comm, -worst); }
+    var withP = pnl.filter(function (v, i) { return sc[i].p > 0; });
+    return { pnl: pnl, ev: ev, pp: pp, capital: capital, worst: withP.length ? Math.min.apply(null, withP) : 0, best: withP.length ? Math.max.apply(null, withP) : 0 };
+  }
+
+  // ---------------- calc inputs ----------------
+  function calcIds() { return Object.keys(calcs).sort(function (a, b) { return (calcs[a].eventDate || "9") < (calcs[b].eventDate || "9") ? -1 : 1; }); }
+  function buildCalcPick() {
+    var ids = calcIds();
+    el("calcPick").innerHTML = ids.length ? ids.map(function (id) {
+      return '<button type="button" data-calc="' + esc(id) + '" aria-pressed="' + (id === curCalc) + '">' + esc(calcs[id].title || id) + '</button>';
+    }).join("") : '<span class="hint">No calculators imported. Create one below or import your Claude data export.</span>';
+  }
+  function buildOutcomes() {
+    var outs = cs.outcomes || [];
+    el("outcomes").innerHTML = outs.map(function (o, oi) {
+      var h = '<div class="outcome"><div class="ohead"><span class="sw" style="background:var(--o' + (oi % 5 + 1) + ')"></span>' +
+        '<input type="text" id="on-' + oi + '" data-o="' + oi + '" data-of="name" value="' + esc(o.name) + '" aria-label="Outcome name">' +
+        '<span class="numin"><input type="number" id="op-' + oi + '" data-o="' + oi + '" data-of="p" min="0" step="1" value="' + (+o.p || 0) + '" aria-label="Chance of ' + esc(o.name) + ', percent">%</span>' +
+        (outs.length > 1 ? '<button type="button" class="del" data-delo="' + oi + '" aria-label="Remove outcome ' + esc(o.name) + '">×</button>' : '<span></span>') + '</div>' +
+        '<div class="sumnote" id="osum-' + oi + '"></div>' +
+        '<div class="srow head"><span>Scenario</span><span style="text-align:right">Move %</span><span style="text-align:right">Share %</span><span style="text-align:right">Overall</span><span></span></div>';
+      (o.scen || []).forEach(function (s, si) {
+        h += '<div class="srow">' +
+          '<input type="text" id="sl-' + oi + '-' + si + '" data-o="' + oi + '" data-s="' + si + '" data-sf="label" value="' + esc(s.label) + '" aria-label="Scenario name">' +
+          '<input type="number" id="sm-' + oi + '-' + si + '" data-o="' + oi + '" data-s="' + si + '" data-sf="move" step="0.5" value="' + (+s.move || 0) + '" aria-label="Move percent for ' + esc(s.label) + '">' +
+          '<input type="number" class="w-sm" id="ss-' + oi + '-' + si + '" data-o="' + oi + '" data-s="' + si + '" data-sf="share" min="0" step="1" value="' + (+s.share || 0) + '" aria-label="Share of outcome for ' + esc(s.label) + '">' +
+          '<span class="out" id="sp-' + oi + '-' + si + '"></span>' +
+          ((o.scen || []).length > 1 ? '<button type="button" class="del" data-dels="' + oi + ':' + si + '" aria-label="Remove ' + esc(s.label) + '">×</button>' : '<span></span>') + '</div>';
+      });
+      return h + '<button type="button" class="add" data-adds="' + oi + '">Add a scenario</button></div>';
+    }).join("");
+  }
+  function fillCalcSettings() {
+    ["drift", "sd", "spotOverride", "fill", "slip", "comm", "postIV", "normVol", "gapDays", "rate"].forEach(function (k) {
+      var n = document.querySelector('[data-c="' + k + '"]'); if (n) n.value = cs[k] == null ? "" : cs[k];
+    });
+    el("horizonHint").textContent = cs.horizon ? "Moves are " + cs.ticker + "'s change from spot to " + cs.horizon + "." : "";
+  }
+  function buildChainTables(M) {
+    function side(map, t, title) {
+      var ks = strikes(map), spot = spotNow();
+      ks = ks.filter(function (k) { return Math.abs(+k / spot - 1) <= 0.12; });
+      if (!ks.length) return "";
+      var h = '<thead><tr><th>' + title + '</th><th class="n">Bid</th><th class="n">Ask</th></tr></thead><tbody>';
+      ks.forEach(function (k) {
+        var q = map[k], ov = cs.ovr && cs.ovr[okey(t, k)];
+        h += '<tr><td class="num">$' + k + '</td>' +
+          '<td class="n"><input type="number" step="0.01" min="0" id="q-' + t + '-' + k + '-0" class="' + (ov ? "ovr" : "") + '" data-q="' + t + '" data-k="' + k + '" data-i="0" value="' + q[0] + '" aria-label="' + title + ' ' + k + ' bid"></td>' +
+          '<td class="n"><input type="number" step="0.01" min="0" id="q-' + t + '-' + k + '-1" class="' + (ov ? "ovr" : "") + '" data-q="' + t + '" data-k="' + k + '" data-i="1" value="' + q[1] + '" aria-label="' + title + ' ' + k + ' ask"></td></tr>';
+      });
+      return h + "</tbody>";
+    }
+    var lbl = M.exp ? " " + fmtDate(M.exp) : "";
+    el("chainC").innerHTML = side(M.C, "c", "Calls" + lbl);
+    el("chainP").innerHTML = side(M.P, "p", "Puts" + lbl);
+    var ch = liveChain();
+    el("chainNote").textContent = ch ? (M.exp ? (ch.inputKind === "manual" ? "Manual quote assumptions from " : "Imported chain from the ") + ago(ch.asOf).replace("just now", "latest") + " refresh, spot $" + (+ch.spot).toFixed(2) + "." : (ch.note || "No listed options.")) : "Import a dated option-chain snapshot or enter quotes manually below.";
+  }
+  function buildCalcInputs() { buildOutcomes(); fillCalcSettings(); }
+
+  // ---------------- calc render ----------------
+  function market() {
+    var ch = liveChain();
+    var M = { C: chainMap("c"), P: chainMap("p"), BC: chainMap("c", "back"), BP: chainMap("p", "back"),
+      exp: ch && ch.expiry, backExp: ch && ch.back && ch.back.expiry, pre: ch && ch.pre };
+    M.hasOpt = strikes(M.C).length > 0 && strikes(M.P).length > 0;
+    return M;
+  }
+  function ensureParams(M, spot) {
+    cs.sp = cs.sp || {};
+    STRATS.forEach(function (d) {
+      if (!d.params.length) return;
+      var p = cs.sp[d.key] = cs.sp[d.key] || {};
+      d.params.forEach(function (pr) {
+        var list = paramStrikes(pr[1], M.C, M.P, M.BC, M.BP);
+        if (!list.length) return;
+        if (list.indexOf(String(p[pr[0]])) < 0) p[pr[0]] = nearest(list, spot * pr[3]);
+      });
+    });
+  }
+  function renderCalc() {
+    if (!cs) return;
+    var spot = spotNow(), M = market();
+    var invalid = !(spot > 0 && Number.isFinite(spot)) ? 'Enter a positive spot price in Prices and costs, or import a dated quote.' :
+      !(cs.outcomes || []).some(function(o){return +o.p > 0 && (o.scen || []).some(function(x){return +x.share > 0})}) ? 'Add at least one outcome and scenario with positive probability.' : '';
+    if (invalid) { el('summary').textContent=invalid; el('strat').innerHTML='';el('matrix').innerHTML='';el('fair').innerHTML='';el('dist').innerHTML='';return; }
+
+    ensureParams(M, spot);
+    var sc = scenarios(spot);
+    // input-side computed numbers
+    var outs = cs.outcomes || [], tot = outs.reduce(function (a, o) { return a + Math.max(0, +o.p || 0); }, 0);
+    outs.forEach(function (o, oi) {
+      var sh = (o.scen || []).reduce(function (a, s) { return a + Math.max(0, +s.share || 0); }, 0);
+      var n = el("osum-" + oi); if (!n) return;
+      var po = tot > 0 ? (Math.max(0, +o.p || 0) / tot * 100).toFixed(0) : "0";
+      n.textContent = "Counts as " + po + "% overall" + (Math.abs(sh - 100) > 0.01 ? " · scenario shares add to " + Math.round(sh) + "%, scaled to 100%" : "");
+      n.className = "sumnote" + (Math.abs(sh - 100) > 0.01 ? " warn" : "");
+    });
+    sc.forEach(function (s) { var si = (cs.outcomes[s.oi].scen || []).map(function (x) { return x.id; }).indexOf(s.id); var n = el("sp-" + s.oi + "-" + si); if (n) n.textContent = pct(s.p, 1); });
+    var sorted = sc.slice().sort(function (a, b) { return b.S - a.S; });
+    var pmax = Math.max.apply(null, sc.map(function (s) { return s.p; }).concat([0.0001]));
+    el("dist").innerHTML = sorted.map(function (s) {
+      return '<div class="drow"><span class="lbl">$' + s.S.toFixed(2) + ' ' + signPct((s.S / spot - 1) * 100) + '</span><span><span class="bar" style="width:' + Math.max(2, s.p / pmax * 100) + '%;background:var(--o' + (s.oi % 5 + 1) + ')"></span></span><span class="p">' + pct(s.p, 1) + '</span></div>';
+    }).join("");
+    buildChainTablesIfIdle(M);
+
+    var list = STRATS.filter(function (d) { return !d.opt || (M.hasOpt && (!d.back || strikes(M.BC).length)); });
+    var res = list.map(function (d) { return { d: d, r: evalStrat(d, sc, spot, M) }; });
+    var valid = res.filter(function (x) { return !x.r.err; });
+    var evmax = Math.max.apply(null, valid.map(function (x) { return Math.abs(x.r.ev); }).concat([1]));
+    var best2 = valid.filter(function (x) { return x.d.lvl !== 3; }).sort(function (a, b) { return b.r.ev - a.r.ev; })[0];
+    var bestAll = valid.slice().sort(function (a, b) { return b.r.ev - a.r.ev; })[0];
+    var h = '<thead><tr><th>Strategy</th><th>Strikes</th><th class="n">Capital</th><th class="n">Expected P&amp;L</th><th class="n">Return</th><th class="n">Chance of profit</th><th class="n">Scenario range</th></tr></thead><tbody>';
+    res.forEach(function (x) {
+      var d = x.d, r = x.r, p = cs.sp[d.key] || {};
+      var chip = d.lvl === 3 ? '<span class="chipl l3">Complex options</span>' : d.lvl === 2 && d.opt ? '<span class="chipl">Level 2</span>' : d.key === "short" ? '<span class="chipl">Margin</span>' : "";
+      var stk = d.params.length ? '<div class="strikes">' + d.params.map(function (pr) {
+        var opts = paramStrikes(pr[1], M.C, M.P, M.BC, M.BP).map(function (k) { return '<option value="' + k + '"' + (String(p[pr[0]]) === k ? " selected" : "") + '>$' + k + '</option>'; }).join("");
+        return '<label>' + pr[2] + ' <select id="sp-' + d.key + '-' + pr[0] + '" data-sp="' + d.key + '" data-pk="' + pr[0] + '"' + (readOnly ? " disabled" : "") + '>' + opts + '</select></label>';
+      }).join("") + '</div>' : '<span class="desc">—</span>';
+      h += '<tr class="' + (d.lvl === 3 ? "l3" : "") + (bestAll && bestAll.d.key === d.key ? " best" : "") + '"><td><div class="name">' + d.name + chip + '</div><div class="desc">' + d.desc + '</div></td><td>' + stk + '</td>';
+      if (r.err) { h += '<td colspan="5"><span class="err">' + esc(r.err) + '</span></td></tr>'; return; }
+      var w = Math.abs(r.ev) / evmax * 50;
+      var bar = d.key === "cash" ? "" : '<span class="evbar" aria-hidden="true"><i style="' + (r.ev >= 0 ? "left:50%;width:" + w + "%;background:var(--good)" : "right:50%;width:" + w + "%;background:var(--bad)") + '"></i></span>';
+      h += '<td class="n">' + money(r.capital) + '</td><td class="n"><div class="evcell">' + bar + '<span class="' + cls(r.ev) + '">' + money(r.ev, true) + '</span></div></td>' +
+        '<td class="n ' + cls(r.ev) + '">' + (r.capital > 0 ? signPct(r.ev / r.capital * 100) : "—") + '</td>' +
+        '<td class="n">' + (d.key === "cash" ? "—" : pct(r.pp)) + '</td>' +
+        '<td class="n"><span class="' + cls(r.worst) + '">' + money(r.worst, true) + '</span> to <span class="' + cls(r.best) + '">' + money(r.best, true) + '</span></td></tr>';
+    });
+    el("strat").innerHTML = h + "</tbody>";
+
+    var cols = sc.slice().sort(function (a, b) { return b.S - a.S; }), idx = cols.map(function (c) { return sc.indexOf(c); });
+    var absmax = 1; res.forEach(function (x) { if (!x.r.err) x.r.pnl.forEach(function (v) { absmax = Math.max(absmax, Math.abs(v)); }); });
+    var mh = '<thead><tr><th>Strategy</th>' + cols.map(function (c) {
+      return '<th class="n" style="border-bottom:2px solid var(--o' + (c.oi % 5 + 1) + ')">' + esc(c.label) + '<span class="mv">' + signPct((c.S / spot - 1) * 100) + ' · $' + c.S.toFixed(2) + '</span><span class="pr">' + pct(c.p, 1) + '</span></th>';
+    }).join("") + '<th class="n">Expected</th></tr></thead><tbody>';
+    res.forEach(function (x) {
+      if (x.d.key === "cash") return;
+      mh += '<tr><td>' + x.d.name + (x.d.lvl === 3 ? ' <span class="chipl l3">L3</span>' : '') + '</td>';
+      if (x.r.err) { mh += '<td colspan="' + (cols.length + 1) + '"><span class="err">' + esc(x.r.err) + '</span></td></tr>'; return; }
+      idx.forEach(function (i) {
+        var v = x.r.pnl[i], a = Math.min(1, Math.abs(v) / absmax);
+        var bg = Math.abs(v) < 0.5 ? "transparent" : "color-mix(in srgb, var(" + (v > 0 ? "--good" : "--bad") + ") " + Math.round(6 + a * 28) + "%, transparent)";
+        mh += '<td class="n" style="background:' + bg + '">' + money(v, true) + '</td>';
+      });
+      mh += '<td class="n ' + cls(x.r.ev) + '"><b>' + money(x.r.ev, true) + '</b></td></tr>';
+    });
+    el("matrix").innerHTML = mh + "</tbody>";
+
+    // fair value
+    el("fvPanel").hidden = !M.hasOpt;
+    if (M.hasOpt) {
+      var fh = '<thead><tr><th>Option</th><th class="n">Bid / Ask</th><th class="n">Mid</th><th class="n">Your fair value</th><th class="n">Market vs you</th><th></th></tr></thead><tbody>';
+      [["p", "Put", M.P], ["c", "Call", M.C]].forEach(function (pair) {
+        strikes(pair[2]).filter(function (k) { return Math.abs(+k / spot - 1) <= 0.16; })
+          .sort(function (a, b) { return Math.abs(a - spot) - Math.abs(b - spot); }).slice(0, 9)
+          .sort(function (a, b) { return a - b; }).forEach(function (k) {
+          var q = pair[2][k], m = mid(q), K = +k;
+          var fair = sc.reduce(function (a, s) { return a + s.p * s.pts.reduce(function (b, pt) { return b + pt.w * Math.max(pair[0] === "c" ? pt.S - K : K - pt.S, 0); }, 0); }, 0);
+          var wide = m > 0 && (q[1] - q[0]) / m > 0.3, tag, rel;
+          if (fair < 0.01) { rel = "no payoff in your scenarios"; tag = m > 0.05 ? '<span class="tagv rich">Rich</span>' : '<span class="tagv fair">—</span>'; }
+          else { var dd = m / fair - 1; rel = (dd >= 0 ? "+" : "−") + Math.abs(dd * 100).toFixed(0) + "%"; tag = dd > 0.15 ? '<span class="tagv rich">Rich: selling candidate</span>' : dd < -0.15 ? '<span class="tagv cheap">Cheap: buying candidate</span>' : '<span class="tagv fair">Near fair</span>'; }
+          fh += '<tr><td>' + pair[1] + ' $' + k + (wide ? ' <span class="wide">wide quote</span>' : '') + '</td><td class="n">' + q[0].toFixed(2) + ' / ' + q[1].toFixed(2) + '</td><td class="n">' + m.toFixed(2) + '</td><td class="n">' + fair.toFixed(2) + '</td><td class="n">' + rel + '</td><td>' + tag + '</td></tr>';
+        });
+      });
+      el("fair").innerHTML = fh + "</tbody>";
+    }
+
+    // summary
+    var implied = NaN, atm = M.hasOpt ? nearest(strikes(M.C).filter(function (k) { return M.P[k]; }), spot) : null;
+    if (atm && M.pre && M.pre.straddle) {
+      var sa = (mid(M.C[atm]) + mid(M.P[atm])) / spot * 100, sb = M.pre.straddle / spot * 100, sn = 0.8 * (+cs.normVol || 20) * Math.sqrt((+cs.gapDays || 0) / 252);
+      implied = Math.sqrt(Math.max(0, sa * sa - sb * sb - sn * sn));
+    }
+    var yours = sc.reduce(function (a, s) { return a + s.p * s.pts.reduce(function (b, pt) { return b + pt.w * Math.abs(pt.S / spot - 1) * 100; }, 0); }, 0);
+    var verdict = isNaN(implied) ? (M.hasOpt ? "Set a pre-event expiry to compare your expected move with the market's." : "No listed options here, so the comparison is between share positions and staying in cash.") :
+      yours < implied * 0.9 ? "You expect a <b>smaller</b> move than options are pricing, which favours selling premium (buy-write, collar, or the complex spreads)." :
+      yours > implied * 1.1 ? "You expect a <b>bigger</b> move than options are pricing, which favours buying options (straddle, puts or calls)." :
+      "Your expected move is <b>close</b> to what options price, so option structures have little edge under your odds.";
+    function stat(k, v, d, small) { return '<div class="stat"><span class="k">' + k + '</span><span class="v' + (small ? " small" : "") + '">' + v + '</span><span class="d">' + d + '</span></div>'; }
+    el("summary").innerHTML =
+      stat(cs.ticker + " now", "$" + spot.toFixed(2), +cs.spotOverride > 0 ? "Your override" : (quotes && quotes.q && quotes.q[cs.ticker] && quotes.q[cs.ticker].chg != null ? signPct(quotes.q[cs.ticker].chg, 2) + " on the day" : "")) +
+      stat("Move options price for the event", isNaN(implied) ? "—" : implied.toFixed(1) + "%", isNaN(implied) ? "Needs listed options" : "Event straddle less pre-event straddle") +
+      stat("Your expected move, average size", yours.toFixed(1) + "%", "Probability-weighted, across your scenarios") +
+      stat("Highest modeled P&amp;L", bestAll ? bestAll.d.name : "—", bestAll ? money(bestAll.r.ev, true) + " expected" + (bestAll.d.lvl === 3 ? " · complex options" + (best2 ? " · simpler comparison: " + best2.d.name + " " + money(best2.r.ev, true) : "") : "") : "", true) +
+      '<div class="verdict">' + verdict + '</div>';
+    var c = calcs[curCalc];
+    el("calcEdited").textContent = c && c.updatedAt ? "Last edited " + ago(c.updatedAt) + (c.updatedBy ? " by " + (names[c.updatedBy] || "someone") : "") : "";
+  }
+  var chainBuiltFor = null;
+  function buildChainTablesIfIdle(M) {
+    var box = el("prices");
+    if (box.contains(document.activeElement) && chainBuiltFor === curCalc) return;
+    buildChainTables(M); chainBuiltFor = curCalc;
+  }
+
+  function openCalc(id) {
+    if (!calcs[id]) return;
+    curCalc = id; cs = clone(calcs[id]); pendingRemote = false;
+    store("desk-calc", id);
+    buildCalcPick(); buildCalcInputs(); chainBuiltFor = null; renderCalc(); setDisabled();
+  }
+
+  // ---------------- saving ----------------
+  function touch() { lastLocal = Date.now(); }
+  function scheduleSave() {
+    if (readOnly || !db || !curCalc) return;
+    touch();
+    clearTimeout(saveTimer);
+    var id = curCalc;
+    saveTimer = setTimeout(function () {
+      var body = clone(cs); body.updatedAt = new Date().toISOString(); body.updatedBy = myId || null; body.lastSpot = spotNow();
+      saving = saving.then(function () { return db.doc("calcs/" + id).set(body); }).catch(onWriteError);
+    }, 700);
+  }
+  function onWriteError(e) {
+    if (e && e.code === "invalid_argument") { readOnly = true; showBanner("Browser storage is unavailable. This desk is read-only; enable site storage to save edits."); setDisabled(); }
+    else if (e && e.code === "quota_exceeded") showBanner("The local database is full. Delete some events to make room.");
+    else showBanner("A change didn't save. Check your connection and try again.");
+  }
+  function showBanner(t) { var b = el("banner"); b.textContent = t; b.hidden = false; }
+  function setDisabled() {
+    if (!readOnly) return;
+    document.querySelectorAll("#view-calc input, #view-calc select, #view-events select, #view-events textarea, #addEventBtn, #addOutcome, .add, .del, #clearOvr, #thAdd, [data-th-edit], #nText, #nPost, #nTag, #nColors button, [data-n-pin], [data-n-del], [data-n-askdel], [data-n-edit]").forEach(function (n) { n.disabled = true; });
+  }
+  function eventWrite(id, patch) {
+    if (readOnly || !db) return;
+    patch.updatedAt = new Date().toISOString(); patch.updatedBy = myId || null;
+    db.doc("events/" + id).update(patch).catch(onWriteError);
+  }
+
+  // ---------------- events view ----------------
+  function quoteChip(t) {
+    var q = quotes && quotes.q && quotes.q[t];
+    if (!q) return '<span class="tick"><b>' + esc(t) + '</b></span>';
+    return '<span class="tick"><b>' + esc(t) + '</b><span class="num">$' + (+q.px).toFixed(2) + '</span>' + (q.chg != null ? '<span class="num ' + (q.chg > 0 ? "pos" : q.chg < 0 ? "neg" : "") + '">' + signPct(q.chg, 2) + '</span>' : '') + '</span>';
+  }
+  function renderEvents() {
+    var ids = Object.keys(events);
+    var rows = ids.map(function (id) { return { id: id, e: events[id], dd: events[id].date ? dayDiff(events[id].date) : null }; });
+    rows = rows.filter(function (r) {
+      if (filter === "all") return true;
+      if (r.dd !== null && r.dd < -1) return false;
+      if (filter === "watching") return r.e.importance === "High";
+      return true;
+    });
+    rows.sort(function (a, b) {
+      if (a.dd === null && b.dd !== null) return -1; if (b.dd === null && a.dd !== null) return 1;
+      if (a.dd === null) return (a.e.title || "").localeCompare(b.e.title || "");
+      return a.dd - b.dd;
+    });
+    if (!ids.length) { el("evTable").innerHTML = '<tbody><tr><td class="empty">No events yet. Use <b>Add event</b> to start the board.</td></tr></tbody>'; return; }
+    var h = '<thead><tr><th>When</th><th>Event</th><th>Importance</th><th>Status</th><th>Tickers</th><th>Notes</th><th></th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var e = r.e, id = r.id;
+      if (editingEvent === id) { h += editRow(id, e); return; }
+      var when = r.dd === null ? '<b>Ongoing</b>' : '<b>' + fmtDate(e.date) + '</b><span class="' + (r.dd >= 0 && r.dd <= 7 ? "soon" : "") + '">' + (r.dd === 0 ? "today" : r.dd === 1 ? "tomorrow" : r.dd > 0 ? "in " + r.dd + " days" : (-r.dd) + " days ago") + '</span>';
+      var imp = e.importance || "Medium", st = e.status || "Watching";
+      h += '<tr class="' + (r.dd !== null && r.dd < 0 ? "past" : "") + '"><td class="when">' + when + '</td>' +
+        '<td><div class="title">' + esc(e.title) + '</div><div class="ctry">' + esc(e.country || "") + '</div>' + (e.calc && calcs[e.calc] ? '<button type="button" class="linkbtn" data-open="' + esc(e.calc) + '">Open calculator</button>' : '') + '</td>' +
+        '<td><select class="imp-' + esc(imp) + '" id="imp-' + esc(id) + '" data-ev="' + esc(id) + '" data-evf="importance" aria-label="Importance">' + ["High", "Medium", "Low"].map(function (o) { return '<option' + (o === imp ? " selected" : "") + '>' + o + '</option>'; }).join("") + '</select></td>' +
+        '<td><select id="st-' + esc(id) + '" data-ev="' + esc(id) + '" data-evf="status" aria-label="Status">' + ["Watching", "Researching", "Positioned", "Done"].map(function (o) { return '<option' + (o === st ? " selected" : "") + '>' + o + '</option>'; }).join("") + '</select></td>' +
+        '<td>' + (e.tickers || []).map(quoteChip).join("") + '</td>' +
+        '<td><textarea id="nt-' + esc(id) + '" data-ev="' + esc(id) + '" data-evf="note" aria-label="Notes for ' + esc(e.title) + '" placeholder="Add a note">' + esc(e.note || "") + '</textarea></td>' +
+        '<td><div class="rowact"><button type="button" class="linkbtn" data-edit="' + esc(id) + '">Edit</button>' +
+        (confirmDel === id ? '<button type="button" class="linkbtn" style="color:var(--bad)" data-delev="' + esc(id) + '">Confirm delete</button>' : '<button type="button" class="linkbtn" style="color:var(--muted)" data-askdel="' + esc(id) + '">Delete</button>') + '</div></td></tr>';
+    });
+    el("evTable").innerHTML = h + "</tbody>";
+    setDisabled();
+  }
+  function editRow(id, e) {
+    return '<tr><td colspan="7"><div class="form" data-editform="' + esc(id) + '">' +
+      '<label class="span2">Event<input type="text" id="ed-title" value="' + esc(e.title) + '"></label>' +
+      '<label>Date<input type="date" id="ed-date" value="' + esc(e.date || "") + '"></label>' +
+      '<label>Country / region<input type="text" id="ed-country" value="' + esc(e.country || "") + '"></label>' +
+      '<label>Tickers<input type="text" id="ed-tickers" value="' + esc((e.tickers || []).join(", ")) + '"></label>' +
+      '<div class="actions"><button type="button" class="btn primary" data-saveedit="' + esc(id) + '">Save</button><button type="button" class="btn" data-canceledit="1">Cancel</button></div></div></td></tr>';
+  }
+  function parseTickers(s) { return (s || "").split(/[\s,;]+/).map(function (t) { return t.trim().toUpperCase(); }).filter(function (t) { return /^[A-Z0-9.\-]{1,10}$/.test(t); }); }
+  function slug(s) { return (s || "event").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + Date.now().toString(36); }
+
+  // ---------------- header ----------------
+  function renderHeader() {
+    el("asof").textContent = quotes && quotes.asOf ? new Date(quotes.asOf).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " (" + ago(quotes.asOf) + ")" : "not imported";
+  }
+  function refreshNames() {
+    if (!userNs) return;
+    var ids = {}; Object.keys(calcs).forEach(function (k) { if (calcs[k].updatedBy) ids[calcs[k].updatedBy] = 1; });
+    Object.keys(theses).forEach(function (k) { if (theses[k].updatedBy) ids[theses[k].updatedBy] = 1; });
+    Object.keys(notes).forEach(function (k) { var a = notes[k].author; if (a && /^u_/.test(a)) ids[a] = 1; });
+    var list = Object.keys(ids); if (!list.length) return;
+    userNs.profiles(list).then(function (ps) { list.forEach(function (i) { names[i] = (ps[i] && (ps[i].isMe ? "you" : ps[i].name)) || "someone"; }); if (cs) renderCalc(); renderTheses(); renderBoard(); });
+  }
+
+  // ---------------- EWZ & the real ----------------
+  var fxDoc = null, fxIdx = null;
+  var FXS = [["ewz", "EWZ in dollars", "--s1"], ["ewzBrl", "EWZ in reais (stocks only)", "--s3"], ["brl", "The real vs the dollar", "--s2"]];
+  function sp(v, d) { return signPct(+v, d == null ? 1 : d); }
+  function dShort(iso) { var p = iso.split("-"); return +p[2] + " " + MON[+p[1] - 1]; }
+  function renderFx() {
+    var box = el("fxBody");
+    if (!fxDoc) { box.innerHTML = '<div class="panel"><p class="empty">' + (db ? "EWZ/BRL analysis was not included in the ZIP. Import the original analysis/brazil-fx record to restore this view." : "Waiting for the local database…") + '</p></div>'; return; }
+    var a = fxDoc, s = a.summary || {};
+    function stat(k, v, d) { return '<div class="stat"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="d">' + d + '</span></div>'; }
+    var h = '<div class="panel"><div class="panel-head"><h2>' + esc(a.title) + '</h2><p class="hint">Closes ' + dShort(a.base) + ' to ' + dShort(a.asOf) + '. A saved snapshot, not part of the source import.</p></div>' +
+      '<p class="lede">EWZ is priced in dollars but holds Brazilian stocks priced in reais. Its dollar return is the stocks\' return in reais, compounded with the real\'s move against the dollar. ' +
+      'Treating every holding as priced in reais, about <b>' + s.fxShare[0] + '%</b> of EWZ\'s first-round jump came from the currency, and about <b>' + s.fxShare[1] + '%</b> of its gain since then.</p></div>';
+    h += '<section class="summary">' +
+      stat("EWZ, first-round reaction", sp(s.ewz[0]), dShort(a.base) + " → " + dShort(a.reaction) + " close") +
+      stat("EWZ since the vote", sp(s.ewz[1]), dShort(a.base) + " → " + dShort(a.asOf) + " close") +
+      stat("The real vs the dollar", sp(s.brl[0]) + " / " + sp(s.brl[1]), "USD/BRL " + s.usdbrl.pre.toFixed(2) + " → " + s.usdbrl.post.toFixed(2) + ", now " + s.usdbrl.now.toFixed(2)) +
+      stat("EWZ per 1% move in the real", sp(s.ewzBeta, 1).replace("+", "≈ "), "Weekly, past year · correlation " + s.ewzCorr.toFixed(2)) +
+      '<div class="verdict">The real <b>amplifies</b> EWZ: when Brazilian stocks rally on good political news, the real usually rallies too, so dollar holders get both. The same works in reverse on bad news.</div></section>';
+    // decomposition
+    var mx = Math.max(Math.abs(s.ewz[0]), Math.abs(s.ewz[1]), 1) * 1.08;
+    function drow(lbl, sub, loc, fx, tot) {
+      return '<div class="drow2"><div class="lbl">' + lbl + '<span>' + sub + '</span></div><div class="dtrack">' +
+        '<span class="dseg" style="width:' + (Math.abs(loc) / mx * 82) + '%;background:var(--s3)" title="Stocks in reais ' + sp(loc) + '"></span>' +
+        '<span class="dseg" style="width:' + (Math.abs(fx) / mx * 82) + '%;background:var(--s2)" title="The real ' + sp(fx) + '"></span>' +
+        '<span class="dtot">' + sp(tot) + '</span></div>' +
+        '<div class="dparts">Stocks ' + sp(loc) + ' × real ' + sp(fx) + ' = EWZ ' + sp(tot) + '</div></div>';
+    }
+    h += '<div class="panel"><div class="panel-head"><h2>How much of EWZ\'s move was the currency</h2>' +
+      '<div class="legend"><span><i class="blk" style="background:var(--s3)"></i>Stocks in reais</span><span><i class="blk" style="background:var(--s2)"></i>The real vs the dollar</span></div></div>' +
+      '<div class="decomp">' + drow("First-round reaction", dShort(a.base) + " → " + dShort(a.reaction), s.local[0], s.brl[0], s.ewz[0]) +
+      drow("Since the vote", dShort(a.base) + " → " + dShort(a.asOf), s.local[1], s.brl[1], s.ewz[1]) + '</div>' +
+      '<p class="hint">The two parts multiply, so they add up to slightly less than EWZ\'s total. For comparison, the Ibovespa rose ' + sp(s.ibov[0]) + ' and ' + sp(s.ibov[1]) + ' over the same windows in reais. EWZ tracks MSCI Brazil, which weights banks and Petrobras more heavily.</p></div>';
+    // chart
+    h += '<div class="panel"><div class="panel-head"><h2>Indexed to 100 at the last close before the vote</h2>' +
+      '<div class="legend">' + FXS.map(function (f) { return '<span><i style="background:var(' + f[2] + ')"></i>' + f[1] + '</span>'; }).join("") + '</div></div>' +
+      '<div class="chartbox" id="fxChart"></div>' +
+      '<details><summary class="hint" style="cursor:pointer">Show the numbers</summary><div class="tablewrap"><table><thead><tr><th>Date</th><th class="n">EWZ ($)</th><th class="n">USD/BRL</th><th class="n">EWZ index</th><th class="n">In reais</th><th class="n">Real</th></tr></thead><tbody>' +
+      a.series.map(function (r, i) { var w = a.raw[i] || {}; return '<tr><td>' + dShort(r.d) + '</td><td class="n">' + (+w.ewz).toFixed(2) + '</td><td class="n">' + (+w.usdbrl).toFixed(4) + '</td><td class="n">' + r.ewz.toFixed(1) + '</td><td class="n">' + r.ewzBrl.toFixed(1) + '</td><td class="n">' + r.brl.toFixed(1) + '</td></tr>'; }).join("") +
+      '</tbody></table></div></details></div>';
+    // holdings
+    var rows = (a.rows || []).slice().sort(function (x, y) { return y.w - x.w; });
+    var sumC = rows.reduce(function (t, r) { return t + r.contrib; }, 0), sumW = rows.reduce(function (t, r) { return t + r.w; }, 0);
+    h += '<div class="panel"><div class="panel-head"><h2>The top holdings and the real</h2><p class="hint">Weights as of ' + dShort(a.weightsAsOf) + '. These ' + rows.length + ' lines are ' + sumW.toFixed(0) + '% of the fund.</p></div>' +
+      '<p class="lede">Every holding gets the full currency move on top of its own move in reais. The last two columns show how reliably each one has moved with the real (<b>correlation</b> of its dollar return with the real, weekly over the year before the vote) and by how much (<b>dollar move for each 1% move in the real</b>). ' +
+      'A value above 1 means the stock also rises in reais when the real strengthens. Below 1 means its local price partly offsets the currency, as happens for exporters.</p>' +
+      '<div class="tablewrap"><table class="hold"><thead><tr><th>Holding</th><th class="n">Weight</th><th>Currency exposure</th>' +
+      '<th class="n">First-round day<span class="th2">reais · dollars</span></th><th class="n">Since the vote<span class="th2">reais · dollars</span></th>' +
+      '<th class="n">Added to EWZ<span class="th2">since the vote, pts</span></th><th class="n">Moves with the real<span class="th2">correlation</span></th><th class="n">Per 1% real move<span class="th2">in dollars</span></th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var lvl = r.corr >= 0.65 ? "High" : r.corr >= 0.45 ? "Medium" : "Low";
+      h += '<tr><td><div class="nm">' + esc(r.name) + '</div><div class="sub2">' + esc(r.t) + ' · ' + esc(r.sector) + '</div></td>' +
+        '<td class="n">' + r.w.toFixed(1) + '%</td>' +
+        '<td><span class="expb ' + esc(r.exp) + '">' + esc(r.exp) + '</span><div class="expnote">' + esc(r.expNote) + '</div></td>' +
+        '<td class="n"><span class="' + cls(r.locEv) + '">' + sp(r.locEv) + '</span> · <span class="' + cls(r.usdEv) + '">' + sp(r.usdEv) + '</span></td>' +
+        '<td class="n"><span class="' + cls(r.locSince) + '">' + sp(r.locSince) + '</span> · <span class="' + cls(r.usdSince) + '">' + sp(r.usdSince) + '</span></td>' +
+        '<td class="n ' + cls(r.contrib * 10) + '">' + (r.contrib >= 0 ? "+" : "−") + Math.abs(r.contrib).toFixed(2) + '</td>' +
+        '<td class="n"><span class="cbar" aria-hidden="true"><i style="width:' + Math.max(0, r.corr) * 100 + '%"></i></span>' + r.corr.toFixed(2) + '<div class="sub2">' + lvl + '</div></td>' +
+        '<td class="n">' + r.betaUsd.toFixed(1) + '%<div class="sub2">' + (r.betaLoc >= 0 ? "+" : "−") + Math.abs(r.betaLoc).toFixed(1) + ' in reais</div></td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td colspan="5" class="hint">Top holdings combined</td><td class="n">+' + sumC.toFixed(1) + '</td><td colspan="2" class="hint">EWZ: ' + sp(s.ewz[1]) + '</td></tr></tfoot></table></div>' +
+      '<div class="notes" style="max-width:none"><p><b>Reading it.</b> On the first-round day the real jumped ' + sp(s.brl[0]) + '. Domestic banks, the exchange and rate-sensitive names rose most in reais, so they gained twice in dollars. ' +
+      'Exporters (Vale, WEG, Embraer) fell in reais because a stronger real shrinks their dollar earnings, but they still rose in dollars. Over the past year even the exporters tended to rise with the real, because global risk appetite drives both, so no top holding works as a real hedge for EWZ.</p>' +
+      '<p><b>Method.</b> Prices in reais from B3; Nu and XP list in New York, so they are converted to reais at the day\'s USD/BRL close. Dollar return = (1 + return in reais) × (1 + the real\'s return) − 1. Correlation and sensitivity are weekly over Oct 2025 to 2 Oct 2026, before the vote. The other ' + a.otherWeight + '% of the fund is smaller holdings plus about 10% in cash and BRL/USD currency forwards.</p></div>' +
+      '<ul class="srcs">' + (a.sources || []).map(function (x) { return '<li>' + (x.u ? '<a href="' + esc(/^https?:\/\//i.test(x.u) ? x.u : '#') + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>' : esc(x.t)) + '</li>'; }).join("") + '</ul></div>';
+    box.innerHTML = h;
+    drawFxChart();
+  }
+  function drawFxChart() {
+    var box = el("fxChart"); if (!box || !fxDoc) return;
+    var data = fxDoc.series, n = data.length; if (n < 2) return;
+    var W = Math.max(300, box.clientWidth || 700), narrow = W < 560, H = narrow ? 250 : 320;
+    var L = 40, R = narrow ? 64 : 150, T = 22, B = 26;
+    var lo = 1e9, hi = -1e9;
+    data.forEach(function (r) { FXS.forEach(function (f) { var v = r[f[0]]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
+    lo = Math.floor((lo - 0.5) / 2) * 2; hi = Math.ceil((hi + 0.5) / 2) * 2;
+    var step = hi - lo > 16 ? 4 : 2;
+    function X(i) { return L + i * (W - L - R) / (n - 1); }
+    function Y(v) { return T + (hi - v) / (hi - lo) * (H - T - B); }
+    var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="EWZ in dollars, EWZ in reais and the real, indexed to 100 on ' + dShort(fxDoc.base) + '">';
+    for (var v = lo; v <= hi + 0.001; v += step) g += '<line x1="' + L + '" x2="' + (W - R + 6) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" style="stroke:var(--line);stroke-width:' + (v === 100 ? 1.5 : 1) + '"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" style="fill:var(--muted)">' + v + '</text>';
+    var bi = data.map(function (r) { return r.d; }).indexOf(fxDoc.base);
+    if (bi >= 0 && bi < n - 1) {
+      var xm = (X(bi) + X(bi + 1)) / 2;
+      g += '<line x1="' + xm + '" x2="' + xm + '" y1="' + (T - 6) + '" y2="' + (H - B) + '" style="stroke:var(--muted);stroke-dasharray:3 3"/>' +
+        '<text x="' + (xm + 5) + '" y="' + (T - 8) + '" style="fill:var(--muted)">1st round · ' + dShort(fxDoc.firstRound) + '</text>';
+    }
+    var every = Math.max(1, Math.ceil(n / (narrow ? 4 : 7)));
+    data.forEach(function (r, i) { if (i === n - 1 || (i % every === 0 && n - 1 - i >= every * 0.6)) g += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="' + (i === n - 1 ? "end" : "middle") + '" style="fill:var(--muted)">' + dShort(r.d) + '</text>'; });
+    var ends = [];
+    FXS.forEach(function (f) {
+      var d = "", last = null;
+      data.forEach(function (r, i) { var v = r[f[0]]; if (v == null) return; d += (d ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); last = { i: i, v: v }; });
+      g += '<path d="' + d + '" style="fill:none;stroke:var(' + f[2] + ');stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>';
+      if (last) ends.push({ y: Y(last.v), v: last.v, f: f, x: X(last.i) });
+    });
+    ends.sort(function (a, b) { return a.y - b.y; });
+    for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k].y = ends[k - 1].y + 14;
+    ends.forEach(function (e) {
+      var lbl = narrow ? e.v.toFixed(1) : (e.f[0] === "ewz" ? "EWZ $ " : e.f[0] === "ewzBrl" ? "In reais " : "Real ") + e.v.toFixed(1);
+      g += '<circle cx="' + e.x + '" cy="' + Y(e.v) + '" r="4" style="fill:var(' + e.f[2] + ');stroke:var(--surface);stroke-width:2"/>' +
+        '<text x="' + (e.x + 9) + '" y="' + (e.y + 4) + '" style="fill:var(--ink)">' + lbl + '</text>';
+    });
+    g += '<g id="fxHover" style="display:none"><line id="fxHl" y1="' + T + '" y2="' + (H - B) + '" style="stroke:var(--muted);stroke-width:1"/>' +
+      FXS.map(function (f) { return '<circle id="fxHc-' + f[0] + '" r="4" style="fill:var(' + f[2] + ');stroke:var(--surface);stroke-width:2"/>'; }).join("") + '</g>' +
+      '<rect x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + H + '" style="fill:transparent" id="fxHit"/></svg><div class="tip" id="fxTip" hidden></div>';
+    box.innerHTML = g;
+    var hit = el("fxHit"), svg = box.querySelector("svg");
+    function show(ev) {
+      var rc = svg.getBoundingClientRect(), sx = (ev.clientX - rc.left) * W / rc.width;
+      var i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / ((W - L - R) / (n - 1)))));
+      var r = data[i], w = fxDoc.raw[i] || {};
+      el("fxHover").style.display = ""; el("fxHl").setAttribute("x1", X(i)); el("fxHl").setAttribute("x2", X(i));
+      FXS.forEach(function (f) { var c = el("fxHc-" + f[0]); c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(r[f[0]])); });
+      var tip = el("fxTip");
+      tip.innerHTML = '<b>' + fmtDate(r.d) + '</b>' + FXS.map(function (f) { return '<div class="r"><span><i style="background:var(' + f[2] + ')"></i>' + f[1] + '</span><span class="num">' + r[f[0]].toFixed(1) + '</span></div>'; }).join("") +
+        '<div class="r" style="margin-top:4px"><span>EWZ close · USD/BRL</span><span class="num">$' + (+w.ewz).toFixed(2) + ' · ' + (+w.usdbrl).toFixed(3) + '</span></div>';
+      tip.hidden = false;
+      var px = X(i) * rc.width / W, tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(rc.width - tw, px + (px > rc.width / 2 ? -tw - 14 : 14))) + "px";
+    }
+    hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show);
+    hit.addEventListener("pointerleave", function () { el("fxHover").style.display = "none"; el("fxTip").hidden = true; });
+  }
+  var fxResize = null;
+  window.addEventListener("resize", function () { clearTimeout(fxResize); fxResize = setTimeout(function () { if (!el("view-fx").hidden) drawFxChart(); }, 150); });
+
+  // ---------------- theses ----------------
+  var theses = {}, editingThesis = null, confirmThDel = null, newThesis = null;
+  var TH_FIELDS = [["why", "Why we think it works"], ["assumptions", "What it relies on"], ["risks", "Risks"], ["wrong", "Where we could be wrong"], ["exits", "Exit plan and kill criteria"]];
+  function rich(text) {
+    var lines = String(text || "").split(/\n/), h = "", inList = false;
+    lines.forEach(function (ln) {
+      var t = ln.trim(); if (!t) { if (inList) { h += "</ul>"; inList = false; } return; }
+      if (/^[-•*]\s+/.test(t)) { if (!inList) { h += "<ul>"; inList = true; } h += "<li>" + esc(t.replace(/^[-•*]\s+/, "")) + "</li>"; }
+      else { if (inList) { h += "</ul>"; inList = false; } h += "<p>" + esc(t) + "</p>"; }
+    });
+    return h + (inList ? "</ul>" : "");
+  }
+  function withCalc(id, fn) {
+    var c0 = curCalc, s0 = cs; curCalc = id; cs = clone(calcs[id]);
+    try { return fn(); } catch (e) { return { err: "Couldn't evaluate this trade." }; } finally { curCalc = c0; cs = s0; }
+  }
+  function liveCheck(th) {
+    if (!th.calc || !calcs[th.calc] || !th.strat) return null;
+    var d = STRATS.filter(function (x) { return x.key === th.strat; })[0]; if (!d) return null;
+    return withCalc(th.calc, function () {
+      var spot = spotNow(), M = market();
+      if (d.opt && !M.hasOpt) return { err: "No imported option chain for " + cs.ticker + " yet." };
+      if (d.back && !strikes(M.BC).length) return { err: "No back-month chain for " + cs.ticker + " yet." };
+      ensureParams(M, spot);
+      var sc = scenarios(spot), r = evalStrat(d, sc, spot, M);
+      if (r.err) return r;
+      var p = cs.sp[d.key] || {};
+      var stk = d.params.map(function (pr) { return pr[2] + " $" + p[pr[0]]; }).join(" · ");
+      var implied = NaN, atm = M.hasOpt ? nearest(strikes(M.C).filter(function (k) { return M.P[k]; }), spot) : null;
+      if (atm && M.pre && M.pre.straddle) {
+        var sa = (mid(M.C[atm]) + mid(M.P[atm])) / spot * 100, sb = M.pre.straddle / spot * 100, sn = 0.8 * (+cs.normVol || 20) * Math.sqrt((+cs.gapDays || 0) / 252);
+        implied = Math.sqrt(Math.max(0, sa * sa - sb * sb - sn * sn));
+      }
+      var yours = sc.reduce(function (a, s) { return a + s.p * s.pts.reduce(function (b, pt) { return b + pt.w * Math.abs(pt.S / spot - 1) * 100; }, 0); }, 0);
+      return { r: r, d: d, stk: stk, spot: spot, ticker: cs.ticker, implied: implied, yours: yours, asOf: (liveChain() || {}).asOf };
+    });
+  }
+  function thesisCard(id, th) {
+    if (editingThesis === id) return thesisForm(id, th);
+    var chips = '<span class="chipl ' + esc(th.status || "Draft") + '">' + esc(th.status || "Draft") + '</span>' +
+      (th.conviction ? '<span class="chipl">Conviction: ' + esc(th.conviction) + '</span>' : '') +
+      (th.event ? '<span class="hint">' + esc(th.event) + '</span>' : '');
+    var h = '<article class="panel thcard"><div class="thtop"><div><h2>' + esc(th.title || "Untitled thesis") + '</h2><div class="thchips">' + chips + '</div></div>' +
+      '<div class="rowact">' + (th.calc && calcs[th.calc] ? '<button type="button" class="linkbtn" data-open="' + esc(th.calc) + '">Open calculator</button>' : '') +
+      '<button type="button" class="linkbtn" data-th-edit="' + esc(id) + '">Edit</button></div></div>';
+    if (th.trade) h += '<div class="thsec"><h3>The trade</h3><div class="trade">' + rich(th.trade) + '</div></div>';
+    var lc = liveCheck(th);
+    if (lc) {
+      if (lc.err) h += '<p class="err">' + esc(lc.err) + '</p>';
+      else {
+        var r = lc.r;
+        h += '<div class="thsec"><div class="livehd"><h3>Live check: ' + esc(lc.d.name) + ', ' + esc(lc.stk) + '</h3><span class="hint">' + esc(lc.ticker) + ' $' + lc.spot.toFixed(2) + (lc.asOf ? ' · prices ' + ago(lc.asOf) : '') + ' · under the calculator\'s current odds</span></div>' +
+          '<section class="summary">' +
+          '<div class="stat"><span class="k">Expected profit or loss</span><span class="v ' + cls(r.ev) + '">' + money(r.ev, true) + '</span><span class="d">After costs, one contract per leg</span></div>' +
+          '<div class="stat"><span class="k">Chance of profit</span><span class="v">' + pct(r.pp) + '</span><span class="d">Across your scenarios</span></div>' +
+          '<div class="stat"><span class="k">Scenario range</span><span class="v small"><span class="' + cls(r.worst) + '">' + money(r.worst, true) + '</span> to <span class="' + cls(r.best) + '">' + money(r.best, true) + '</span></span><span class="d">Capital at risk ' + money(r.capital) + '</span></div>' +
+          '<div class="stat"><span class="k">Move priced vs yours</span><span class="v">' + (isNaN(lc.implied) ? "—" : lc.implied.toFixed(1) + "%") + ' / ' + lc.yours.toFixed(1) + '%</span><span class="d">Options vs your probability-weighted move</span></div>' +
+          '</section></div>';
+      }
+    }
+    var secs = TH_FIELDS.filter(function (f) { return th[f[0]]; });
+    if (secs.length) h += '<div class="thgrid">' + secs.map(function (f) { return '<div class="thsec' + (f[0] === "exits" && secs.length % 2 ? " wide2" : "") + '"><h3>' + f[1] + '</h3>' + rich(th[f[0]]) + '</div>'; }).join("") + '</div>';
+    if (th.sources && th.sources.length) h += '<div class="thsec"><h3>Sources</h3><ul class="srcs">' + th.sources.map(function (x) { return '<li>' + (x.u ? '<a href="' + esc(/^https?:\/\//i.test(x.u) ? x.u : '#') + '" target="_blank" rel="noopener">' + esc(x.t) + '</a>' : esc(x.t)) + '</li>'; }).join("") + '</ul></div>';
+    var foot = [];
+    if (th.note) foot.push(esc(th.note));
+    if (th.updatedAt) foot.push("Last edited " + ago(th.updatedAt) + (th.updatedBy ? " by " + esc(names[th.updatedBy] || "someone") : ""));
+    if (foot.length) h += '<p class="hint">' + foot.join(" · ") + '</p>';
+    return h + '</article>';
+  }
+  function thesisForm(id, th) {
+    function opt(list, cur) { return list.map(function (o) { var v = o[0], l = o[1]; return '<option value="' + esc(v) + '"' + (String(cur || "") === v ? " selected" : "") + '>' + esc(l) + '</option>'; }).join(""); }
+    var calcOpts = [["", "No calculator"]].concat(calcIds().map(function (c) { return [c, calcs[c].title || c]; }));
+    var stratOpts = [["", "No strategy"]].concat(STRATS.filter(function (d) { return d.key !== "cash"; }).map(function (d) { return [d.key, d.name]; }));
+    var h = '<article class="panel thcard"><div class="thtop"><h2>' + (id === "__new" ? "New thesis" : "Editing: " + esc(th.title || "")) + '</h2></div><div class="thform" data-thform="' + esc(id) + '">' +
+      '<label class="half">Title<input type="text" id="th-title" value="' + esc(th.title || "") + '"></label>' +
+      '<label>Status<select id="th-status">' + opt([["Draft", "Draft"], ["Active", "Active"], ["Closed", "Closed"]], th.status || "Draft") + '</select></label>' +
+      '<label>Conviction<select id="th-conviction">' + opt([["Low", "Low"], ["Medium", "Medium"], ["High", "High"]], th.conviction || "Medium") + '</select></label>' +
+      '<label class="half">Event<input type="text" id="th-event" value="' + esc(th.event || "") + '"></label>' +
+      '<label>Calculator<select id="th-calc">' + opt(calcOpts, th.calc) + '</select></label>' +
+      '<label>Strategy for the model check<select id="th-strat">' + opt(stratOpts, th.strat) + '</select></label>' +
+      '<label class="full">The trade<textarea class="short" id="th-trade">' + esc(th.trade || "") + '</textarea></label>' +
+      TH_FIELDS.map(function (f) { return '<label class="half">' + f[1] + '<textarea id="th-' + f[0] + '">' + esc(th[f[0]] || "") + '</textarea></label>'; }).join("") +
+      '<p class="hint full">Start a line with "- " to make it a bullet.</p>' +
+      '<div class="thact full"><button type="button" class="btn primary" data-th-save="' + esc(id) + '">Save</button><button type="button" class="btn" data-th-cancel="1">Cancel</button>' +
+      (id === "__new" ? '' : (confirmThDel === id ? '<button type="button" class="btn danger" data-th-del="' + esc(id) + '">Confirm delete</button>' : '<button type="button" class="btn danger" data-th-askdel="' + esc(id) + '">Delete thesis</button>')) +
+      '</div></div></article>';
+    return h;
+  }
+  function renderTheses(force) {
+    if (!force && editingThesis) return;
+    var ids = Object.keys(theses).sort(function (a, b) { return (theses[b].updatedAt || "").localeCompare(theses[a].updatedAt || ""); });
+    var h = "";
+    if (editingThesis === "__new") h += thesisForm("__new", newThesis || {});
+    ids.forEach(function (id) { h += thesisCard(id, theses[id]); });
+    if (!h) h = '<div class="panel"><p class="empty">' + (db ? 'No theses yet. Use <b>Add a thesis</b> to write the first one.' : 'Waiting for the local database…') + '</p></div>';
+    el("thList").innerHTML = h;
+    setDisabled();
+  }
+  function saveThesis(id) {
+    if (readOnly || !db) return;
+    var title = el("th-title").value.trim(); if (!title) { el("th-title").focus(); return; }
+    var body = { title: title, status: el("th-status").value, conviction: el("th-conviction").value, event: el("th-event").value.trim(),
+      calc: el("th-calc").value || null, strat: el("th-strat").value || null, trade: el("th-trade").value,
+      updatedAt: new Date().toISOString(), updatedBy: myId || null };
+    TH_FIELDS.forEach(function (f) { body[f[0]] = el("th-" + f[0]).value; });
+    var p;
+    if (id === "__new") { body.createdAt = body.updatedAt; body.sources = []; body.note = ""; p = db.doc("theses/" + slug(title)).set(body); }
+    else p = db.doc("theses/" + id).update(body);
+    p.then(function () { editingThesis = null; newThesis = null; renderTheses(true); }).catch(onWriteError);
+  }
+
+  // ---------------- events: DOM ----------------
+  // ---------------- board ----------------
+  var notes = {}, nColor = recall("desk-ncolor") || "sun", nFilterTag = "all", editingNote = null, confirmNoteDel = null, boardSeenAt = recall("desk-board-seen") || "";
+  var NCOLORS = [["sun", "Yellow"], ["sky", "Blue"], ["mint", "Green"], ["rose", "Pink"], ["plain", "Plain"]];
+  function noteAuthor(n) { if (n.authorName) return n.authorName; if (n.author && n.author === myId) return "You"; return (n.author && names[n.author]) || "Someone"; }
+  var RQ = { open: "Research request saved", done: "Done", "needs-chat": "Needs a chat", declined: "Declined" };
+  function tagTitle(t) { if (!t || t === "general") return "General"; if (t === "claude") return "Research request"; return events[t] ? events[t].title : "Removed event"; }
+  function shortTag(t) { var x = tagTitle(t); return x.length > 34 ? x.slice(0, 32) + "…" : x; }
+  function buildComposer() {
+    var cur = el("nTag").value || "general";
+    var ids = Object.keys(events).filter(function (id) { var e = events[id]; return !e.date || dayDiff(e.date) >= -7; })
+      .sort(function (a, b) { return (events[a].date || "0").localeCompare(events[b].date || "0"); });
+    el("nTag").innerHTML = '<option value="general">General</option><option value="claude"' + (cur === "claude" ? " selected" : "") + '>Research request</option>' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (cur === id ? " selected" : "") + '>' + esc(shortTag(id)) + '</option>'; }).join("");
+    el("nColors").innerHTML = NCOLORS.map(function (c) { return '<button type="button" class="nk-' + c[0] + '" data-ncolor="' + c[0] + '" aria-pressed="' + (c[0] === nColor) + '" aria-label="' + c[1] + '"></button>'; }).join("");
+  }
+  function sortedNotes() {
+    return Object.keys(notes).map(function (id) { return { id: id, n: notes[id] }; }).sort(function (a, b) {
+      if (!!b.n.pinned !== !!a.n.pinned) return b.n.pinned ? 1 : -1;
+      return (b.n.createdAt || "").localeCompare(a.n.createdAt || "");
+    });
+  }
+  function updateBadge() {
+    var unseen = Object.keys(notes).filter(function (id) { var n = notes[id]; return n.createdAt && n.createdAt > boardSeenAt && n.author !== myId; }).length;
+    var b = el("boardBadge"); b.hidden = !unseen || !el("view-board").hidden; b.textContent = unseen;
+  }
+  function renderBoard(force) {
+    updateBadge();
+    var active = document.activeElement;
+    if (!force && editingNote && active && active.closest && active.closest("[data-nform]")) return;
+    var list = sortedNotes(), tagsUsed = {};
+    list.forEach(function (x) { tagsUsed[x.n.tag || "general"] = 1; });
+    var tags = Object.keys(tagsUsed);
+    if (nFilterTag !== "all" && !tagsUsed[nFilterTag]) nFilterTag = "all";
+    el("nFilter").innerHTML = '<button type="button" data-nfilter="all" aria-pressed="' + (nFilterTag === "all") + '">All</button>' +
+      tags.map(function (t) { return '<button type="button" data-nfilter="' + esc(t) + '" aria-pressed="' + (nFilterTag === t) + '">' + esc(shortTag(t)) + '</button>'; }).join("");
+    var shown = list.filter(function (x) { return nFilterTag === "all" || (x.n.tag || "general") === nFilterTag; });
+    el("nCount").textContent = list.length ? shown.length + " of " + list.length + " notes" : "";
+    if (!shown.length) { el("boardList").innerHTML = '<div class="panel" style="grid-column:1/-1"><p class="empty">' + (db ? "No notes yet. Write the first one above." : "Waiting for the local database…") + '</p></div>'; setDisabled(); return; }
+    el("boardList").innerHTML = shown.map(function (x) {
+      var n = x.n, id = x.id, mine = n.author && n.author === myId;
+      var isNew = n.createdAt && n.createdAt > boardSeenAt && !mine;
+      var h = '<article class="note nk-' + esc(n.color || "sun") + (n.pinned ? " pinned" : "") + (isNew ? " isnew" : "") + '">';
+      if (editingNote === id) {
+        h += '<div data-nform="' + esc(id) + '"><textarea id="nEdit" aria-label="Edit note">' + esc(n.text) + '</textarea></div>' +
+          '<div class="nact"><button type="button" class="linkbtn" data-n-save="' + esc(id) + '">Save</button><button type="button" class="linkbtn" style="color:var(--muted)" data-n-cancel="1">Cancel</button></div>';
+      } else h += '<div class="body">' + esc(n.text) + '</div>';
+      if (n.tag === "claude") {
+        var st = RQ[n.status] ? n.status : "open";
+        if (n.reply && editingNote !== id) h += '<div class="reply"><b>Claude' + (n.handledAt ? ' · ' + ago(n.handledAt) : '') + '</b>' + esc(n.reply) + '</div>';
+        h += '<div><span class="rq ' + st + '">' + RQ[st] + '</span></div>';
+      }
+      h += '<div class="nmeta">' + (n.pinned ? '<span class="pin">Pinned</span>' : '') + '<b>' + esc(noteAuthor(n)) + '</b><span>' + ago(n.createdAt) + (n.editedAt ? " · edited" : "") + '</span><span class="tagc">' + esc(shortTag(n.tag)) + '</span></div>';
+      if (editingNote !== id) {
+        h += '<div class="nact"><button type="button" class="linkbtn" data-n-pin="' + esc(id) + '">' + (n.pinned ? "Unpin" : "Pin") + '</button>' +
+          (mine ? '<button type="button" class="linkbtn" data-n-edit="' + esc(id) + '">Edit</button>' : '') +
+          (confirmNoteDel === id ? '<button type="button" class="linkbtn" style="color:var(--bad)" data-n-del="' + esc(id) + '">Confirm delete</button>' : '<button type="button" class="linkbtn" style="color:var(--muted)" data-n-askdel="' + esc(id) + '">Delete</button>') + '</div>';
+      }
+      return h + '</article>';
+    }).join("");
+    setDisabled();
+  }
+  function postNote() {
+    if (readOnly || !db) return;
+    var t = el("nText").value.trim(); if (!t) { el("nText").focus(); return; }
+    var now = new Date().toISOString();
+    var body = { text: t.slice(0, 4000), tag: el("nTag").value || "general", color: nColor, pinned: false, author: myId || null, createdAt: now, updatedAt: now };
+    if (body.tag === "claude") body.status = "open";
+    el("nPost").disabled = true;
+    db.doc("notes/n-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).set(body)
+      .then(function () { el("nText").value = ""; store("desk-ndraft", ""); })
+      .catch(onWriteError).then(function () { el("nPost").disabled = readOnly; });
+  }
+  function noteWrite(id, patch) { if (readOnly || !db) return; patch.updatedAt = new Date().toISOString(); db.doc("notes/" + id).update(patch).catch(onWriteError); }
+  function markBoardSeen() {
+    var latest = Object.keys(notes).reduce(function (m, id) { var c = notes[id].createdAt || ""; return c > m ? c : m; }, boardSeenAt);
+    if (latest > boardSeenAt) { boardSeenAt = latest; store("desk-board-seen", latest); }
+    updateBadge();
+  }
+
+  var TABS = ["events", "calc", "fx", "tracker", "thesis", "board"];
+  function setTab(t) {
+    if (TABS.indexOf(t) < 0) t = "events";
+    TABS.forEach(function (k) { var on = k === t; el("tab-" + k).setAttribute("aria-selected", on); el("view-" + k).hidden = !on; });
+    store("desk-tab", t);
+    if (t === "fx") drawFxChart();
+    if (t === "thesis") renderTheses();
+    if (t === "board") { renderBoard(true); setTimeout(markBoardSeen, 4000); } else updateBadge();
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest("button") : null; if (!t) return;
+    if (t.id === "tab-events") setTab("events");
+    else if (t.id === "tab-calc") { setTab("calc"); if (!curCalc && calcIds().length) openCalc(calcIds()[0]); }
+    else if (t.id === "tab-fx") setTab("fx");
+    else if (t.id === "tab-tracker") setTab("tracker");
+    else if (t.id === "tab-thesis") setTab("thesis");
+    else if (t.id === "tab-board") setTab("board");
+    else if (t.id === "nPost") postNote();
+    else if (t.dataset.ncolor) { nColor = t.dataset.ncolor; store("desk-ncolor", nColor); document.querySelectorAll("[data-ncolor]").forEach(function (b) { b.setAttribute("aria-pressed", b === t); }); }
+    else if (t.dataset.nfilter) { nFilterTag = t.dataset.nfilter; renderBoard(true); }
+    else if (t.dataset.nPin) { var pn = notes[t.dataset.nPin]; if (pn) noteWrite(t.dataset.nPin, { pinned: !pn.pinned }); }
+    else if (t.dataset.nEdit) { editingNote = t.dataset.nEdit; confirmNoteDel = null; renderBoard(true); var ne = el("nEdit"); if (ne) ne.focus(); }
+    else if (t.dataset.nCancel) { editingNote = null; renderBoard(true); }
+    else if (t.dataset.nSave) { var tx = el("nEdit").value.trim(); if (tx) { var sv = { text: tx.slice(0, 4000), editedAt: new Date().toISOString() }; if ((notes[t.dataset.nSave] || {}).tag === "claude") sv.status = "open"; noteWrite(t.dataset.nSave, sv); } editingNote = null; renderBoard(true); }
+    else if (t.dataset.nAskdel) { confirmNoteDel = t.dataset.nAskdel; renderBoard(true); }
+    else if (t.dataset.nDel) { if (db && !readOnly) db.doc("notes/" + t.dataset.nDel).delete().catch(onWriteError); confirmNoteDel = null; }
+    else if (t.id === "thAdd") { if (readOnly || !db) return; editingThesis = "__new"; newThesis = { status: "Draft", conviction: "Medium" }; renderTheses(true); var ti = el("th-title"); if (ti) ti.focus(); }
+    else if (t.dataset.thEdit) { editingThesis = t.dataset.thEdit; confirmThDel = null; renderTheses(true); }
+    else if (t.dataset.thCancel) { editingThesis = null; newThesis = null; confirmThDel = null; renderTheses(true); }
+    else if (t.dataset.thSave) saveThesis(t.dataset.thSave);
+    else if (t.dataset.thAskdel) { confirmThDel = t.dataset.thAskdel; renderTheses(true); }
+    else if (t.dataset.thDel) { if (db && !readOnly) db.doc("theses/" + t.dataset.thDel).delete().catch(onWriteError); editingThesis = null; confirmThDel = null; renderTheses(true); }
+    else if (t.dataset.filter) { filter = t.dataset.filter; document.querySelectorAll("[data-filter]").forEach(function (b) { b.setAttribute("aria-pressed", b === t); }); renderEvents(); }
+    else if (t.id === "addEventBtn") { el("eventForm").hidden = false; el("f-title").focus(); }
+    else if (t.id === "cancelEvent") { el("eventForm").hidden = true; }
+    else if (t.dataset.open) { setTab("calc"); openCalc(t.dataset.open); }
+    else if (t.dataset.edit) { editingEvent = t.dataset.edit; confirmDel = null; renderEvents(); }
+    else if (t.dataset.canceledit) { editingEvent = null; renderEvents(); }
+    else if (t.dataset.saveedit) {
+      var id = t.dataset.saveedit, title = el("ed-title").value.trim();
+      if (!title) { el("ed-title").focus(); return; }
+      eventWrite(id, { title: title, date: el("ed-date").value || null, country: el("ed-country").value.trim(), tickers: parseTickers(el("ed-tickers").value) });
+      editingEvent = null; renderEvents();
+    }
+    else if (t.dataset.askdel) { confirmDel = t.dataset.askdel; renderEvents(); }
+    else if (t.dataset.delev) { if (db && !readOnly) db.doc("events/" + t.dataset.delev).delete().catch(onWriteError); confirmDel = null; }
+    else if (t.dataset.calc) { openCalc(t.dataset.calc); }
+    else if (t.id === "addOutcome") { if (!cs || (cs.outcomes || []).length >= 5) return; cs.outcomes.push({ name: "New outcome", p: 10, scen: [{ id: "s" + Date.now().toString(36), label: "Base case", move: 0, share: 100 }] }); buildOutcomes(); renderCalc(); scheduleSave(); }
+    else if (t.dataset.delo) { cs.outcomes.splice(+t.dataset.delo, 1); buildOutcomes(); renderCalc(); scheduleSave(); }
+    else if (t.dataset.adds) { var o = cs.outcomes[+t.dataset.adds]; o.scen.push({ id: "s" + Date.now().toString(36), label: "New scenario", move: 0, share: 10 }); buildOutcomes(); renderCalc(); scheduleSave(); }
+    else if (t.dataset.dels) { var pr = t.dataset.dels.split(":"); cs.outcomes[+pr[0]].scen.splice(+pr[1], 1); buildOutcomes(); renderCalc(); scheduleSave(); }
+    else if (t.id === "clearOvr") { if (cs) { cs.ovr = {}; chainBuiltFor = null; renderCalc(); scheduleSave(); } }
+  });
+  el("eventForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!db || readOnly) return;
+    var title = el("f-title").value.trim(); if (!title) return;
+    var body = { title: title, date: el("f-date").value || null, country: el("f-country").value.trim(), tickers: parseTickers(el("f-tickers").value),
+      importance: el("f-imp").value, status: "Watching", note: "", calc: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: myId || null };
+    db.doc("events/" + slug(title)).set(body).then(function () { el("eventForm").reset(); el("eventForm").hidden = true; }).catch(onWriteError);
+  });
+  var noteTimers = {};
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t.dataset.evf === "note") {
+      var id = t.dataset.ev; clearTimeout(noteTimers[id]);
+      noteTimers[id] = setTimeout(function () { eventWrite(id, { note: t.value }); }, 900);
+      return;
+    }
+    if (!cs) return;
+    if (t.dataset.of) { var o = cs.outcomes[+t.dataset.o]; o[t.dataset.of] = t.dataset.of === "name" ? t.value : (parseFloat(t.value) || 0); }
+    else if (t.dataset.sf) { var s = cs.outcomes[+t.dataset.o].scen[+t.dataset.s]; s[t.dataset.sf] = t.dataset.sf === "label" ? t.value : (parseFloat(t.value) || 0); }
+    else if (t.dataset.c && t.tagName === "INPUT") { var v = parseFloat(t.value); cs[t.dataset.c] = isNaN(v) ? null : v; }
+    else if (t.dataset.q) {
+      var M = market(), map = t.dataset.q === "c" ? M.C : M.P, cur = (map[t.dataset.k] || [0, 0]).slice();
+      cur[+t.dataset.i] = Math.max(0, parseFloat(t.value) || 0);
+      cs.ovr = cs.ovr || {}; cs.ovr[okey(t.dataset.q, t.dataset.k)] = cur; t.classList.add("ovr");
+    }
+    else return;
+    renderCalc(); scheduleSave();
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.dataset.evf && t.tagName === "SELECT") { t.className = t.dataset.evf === "importance" ? "imp-" + t.value : ""; eventWrite(t.dataset.ev, (function () { var o = {}; o[t.dataset.evf] = t.value; return o; })()); return; }
+    if (!cs) return;
+    if (t.dataset.c && t.tagName === "SELECT") { cs[t.dataset.c] = t.value; renderCalc(); scheduleSave(); }
+    else if (t.dataset.sp) { cs.sp[t.dataset.sp] = cs.sp[t.dataset.sp] || {}; cs.sp[t.dataset.sp][t.dataset.pk] = t.value; renderCalc(); scheduleSave(); }
+  });
+  document.addEventListener("focusout", function () {
+    setTimeout(function () { if (pendingRemote && !el("view-calc").contains(document.activeElement)) applyRemote(); }, 50);
+  });
+  function applyRemote() {
+    if (!curCalc || !calcs[curCalc]) return;
+    pendingRemote = false; cs = clone(calcs[curCalc]); buildCalcInputs(); chainBuiltFor = null; renderCalc(); setDisabled();
+  }
+
+
+  el('deskCalcForm').addEventListener('submit',function(e){
+   e.preventDefault();if(!db||readOnly)return;
+   var expiry=el('deskCalcExpiry').value, date=el('deskCalcDate').value;
+   if(expiry<date){el('deskCalcStatus').textContent='The horizon cannot be before the event.';return;}
+   var id='calc-'+Date.now().toString(36), title=el('deskCalcTitle').value.trim(), ticker=el('deskCalcTicker').value.trim().toUpperCase(), spot=+el('deskCalcSpot').value;
+   if(!title||!(spot>0))return;
+   db.doc('calcs/'+id).set({title:title,ticker:ticker,eventDate:date,expiry:expiry,horizon:expiry,spotOverride:spot,lastSpot:spot,drift:0,sd:0,fill:'cross',slip:0,comm:0,postIV:40,normVol:20,gapDays:0,rate:0,sp:{},ovr:{},outcomes:[{name:'Outcome A',p:50,scen:[{id:'a',label:'Base case A',move:0,share:100}]},{name:'Outcome B',p:50,scen:[{id:'b',label:'Base case B',move:0,share:100}]}],updatedAt:new Date().toISOString()}).then(function(){openCalc(id);el('deskCalcStatus').textContent='Calculator saved on this browser. Enter your own odds and price moves.';}).catch(onWriteError);
+  });
+  el('deskQuoteForm').addEventListener('submit',function(e){
+   e.preventDefault();if(!db||readOnly||!curCalc||!cs){el('deskCalcStatus').textContent='Select or create a calculator first.';return;}
+   var k=+el('deskQuoteStrike').value,b=+el('deskQuoteBid').value,a=+el('deskQuoteAsk').value,side=el('deskQuoteSide').value;
+   if(!(k>0&&b>=0&&a>=b)){el('deskCalcStatus').textContent='Use a positive strike and 0 ≤ bid ≤ ask.';return;}
+   var ch=clone(liveChain()||{ticker:cs.ticker,spot:spotNow(),expiry:cs.expiry||cs.horizon,c:[],p:[]});
+   ch[side]=(ch[side]||[]).filter(function(r){return r[0]!==k}).concat([[k,b,a]]).sort(function(x,y){return x[0]-y[0]});
+   ch.asOf=new Date().toISOString();ch.note='Manual assumptions, not downloaded quotes';ch.inputKind='manual';
+   db.doc('chains/'+curCalc).set(ch).then(function(){chainBuiltFor=null;renderCalc();el('deskCalcStatus').textContent='Manual quote saved. Model results use your assumptions.';}).catch(onWriteError);
+  });
+
+  window.AtlasDesk.beforeExport = function(){
+    clearTimeout(saveTimer);
+    if(!cs||!curCalc||!db||readOnly)return Promise.resolve();
+    var body=clone(cs);body.updatedAt=new Date().toISOString();body.updatedBy=myId;body.lastSpot=spotNow();
+    saving=saving.then(function(){return db.doc('calcs/'+curCalc).set(body)});return saving;
+  };
+  // ---------------- boot ----------------
+  setTab(recall("desk-tab") || "events");
+  el("evTable").innerHTML = '<tbody><tr><td class="empty">Loading the local board…</td></tr></tbody>';
+  renderHeader();
+  if (window.AtlasDesk && window.AtlasDesk.use) {
+    window.AtlasDesk.use("user").then(function (u) {
+      userNs = u;
+      if (!u) return;
+      u.me().then(function (m) { myId = m.id; renderBoard(); el("who").textContent = "Storage: " + (m.name || "you"); });
+      u.can("data.write").then(function (w) { if (w === false) { readOnly = true; showBanner("Browser storage is unavailable. This desk is read-only; enable site storage to save edits."); setDisabled(); } });
+    });
+    window.AtlasDesk.use("db").then(function (d) {
+      db = d;
+      if (!d) { el("evTable").innerHTML = '<tbody><tr><td class="empty">The local board isn\'t available in this view. Open the page from its link while signed in.</td></tr></tbody>'; return; }
+      d.collection("events").onSnapshot(function (snap) {
+        events = {}; snap.docs.forEach(function (doc) { events[doc.id] = doc.data(); });
+        buildComposer(); renderBoard();
+        if (editingEvent && !events[editingEvent]) editingEvent = null;
+        var active = document.activeElement;
+        if (active && active.dataset && active.dataset.evf === "note") {
+          var keep = active.id, val = active.value, ss = active.selectionStart; renderEvents();
+          var n = el(keep); if (n) { n.value = val; n.focus(); try { n.setSelectionRange(ss, ss); } catch (er) { } }
+        } else if (!(active && active.closest && active.closest("[data-editform]"))) renderEvents();
+      }, function () { showBanner("Lost the local connection to the local board. Reload the page."); });
+      d.collection("calcs").onSnapshot(function (snap) {
+        calcs = {}; snap.docs.forEach(function (doc) { calcs[doc.id] = doc.data(); });
+        refreshNames();
+        if (!curCalc) {
+          var want = (location.hash || "").replace("#", "") || recall("desk-calc");
+          var first = calcs[want] ? want : calcIds()[0];
+          if (first) openCalc(first); else buildCalcPick();
+        } else if (!calcs[curCalc]) { curCalc = null; cs = null; buildCalcPick(); }
+        else {
+          buildCalcPick();
+          var mine = snap.metadata && snap.metadata.hasPendingWrites;
+          if (!mine) {
+            if (Date.now() - lastLocal < 2500 || el("view-calc").contains(document.activeElement)) pendingRemote = true;
+            else applyRemote();
+          }
+        }
+        renderEvents(); renderTheses();
+      }, function () { showBanner("Lost the local connection to the calculators. Reload the page."); });
+      d.collection("chains").onSnapshot(function (snap) {
+        chains = {}; snap.docs.forEach(function (doc) { chains[doc.id] = doc.data(); });
+        if (cs) renderCalc();
+        renderTheses();
+      });
+      d.doc("analysis/brazil-fx").onSnapshot(function (doc) { fxDoc = doc.exists ? doc.data() : null; renderFx(); });
+      d.collection("notes").onSnapshot(function (snap) {
+        notes = {}; snap.docs.forEach(function (doc) { notes[doc.id] = doc.data(); });
+        if (editingNote && !notes[editingNote]) editingNote = null;
+        refreshNames(); renderBoard();
+        if (!el("view-board").hidden && document.visibilityState === "visible") setTimeout(markBoardSeen, 4000);
+      });
+      d.collection("theses").onSnapshot(function (snap) {
+        theses = {}; snap.docs.forEach(function (doc) { theses[doc.id] = doc.data(); });
+        if (editingThesis && editingThesis !== "__new" && !theses[editingThesis]) editingThesis = null;
+        refreshNames(); renderTheses();
+      });
+      d.doc("market/quotes").onSnapshot(function (doc) {
+        quotes = doc.exists ? doc.data() : null; renderHeader();
+        var active = document.activeElement;
+        if (!(active && active.closest && (active.closest("#evTable")))) renderEvents();
+        if (cs) renderCalc();
+        renderTheses();
+      });
+    });
+  } else {
+    el("evTable").innerHTML = '<tbody><tr><td class="empty">The local board isn\'t available in this view. Open the page from its link while signed in.</td></tr></tbody>';
+  }
+  renderFx(); renderTheses(); buildComposer(); renderBoard();
+  try { var dr = recall("desk-ndraft"); if (dr) el("nText").value = dr; } catch (e) { }
+  el("nText").addEventListener("input", function () { store("desk-ndraft", el("nText").value); });
+  el("nText").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); postNote(); } });
+  setInterval(renderHeader, 60000);
+})();
+</script>
+
+<!-- ================= Brazil tracker (self-contained: own styles, own script, own data doc analysis/brazil-tracker) ================= -->
+<style>
+#view-tracker { gap: 18px; }
+.bt-lede { font-size: 13px; margin: 0; max-width: 900px; }
+.bt-status { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); align-items: center; }
+.bt-status b { color: var(--ink); font-weight: 600; }
+.bt-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.bt-cell { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bt-cell .k { font-size: 12px; color: var(--muted); }
+.bt-cell .v { font-family: var(--font-num); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bt-cell .v.sm { font-family: var(--font-ui); font-size: 14px; }
+.bt-cell .d { font-size: 12px; color: var(--muted); }
+.bt-duo { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--chip); }
+.bt-duo i { display: block; height: 100%; }
+.bt-key { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); }
+.bt-b { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; background: var(--chip); color: var(--muted); }
+.bt-b.enacted, .bt-b.verified, .bt-b.implemented { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.bt-b.proposal, .bt-b.announcement { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.bt-b.allegation, .bt-b.conflicting { background: color-mix(in srgb, var(--warn) 17%, transparent); color: var(--warn); }
+.bt-b.legal { background: color-mix(in srgb, var(--o5) 15%, transparent); color: var(--o5); }
+.bt-b.analysis { background: color-mix(in srgb, var(--s3) 15%, transparent); color: var(--s3); }
+.bt-b.poll, .bt-b.nv { background: var(--chip); color: var(--muted); }
+.bt-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.bt-seg button { border: 0; background: var(--surface); padding: 5px 11px; font-size: 12px; color: var(--muted); }
+.bt-seg button[aria-pressed="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
+.bt-cands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.bt-cand { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; border-top: 3px solid var(--cc); }
+.bt-cand h3 { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.bt-cand .who { font-size: 12px; color: var(--muted); }
+.bt-cand h4 { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.bt-cand ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.bt-cand li { margin: 0 0 5px; }
+.bt-none { font-size: 13px; color: var(--muted); margin: 0; }
+.bt-src { font-size: 12px; color: var(--muted); }
+.bt-src summary { cursor: pointer; }
+.bt-src ul { margin: 6px 0 0; padding-left: 18px; }
+.bt-src a, .bt-a { color: var(--accent); }
+.bt-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.bt-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.bt-filters select, .bt-filters input { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; font-size: 13px; }
+.bt-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.bt-tw { overflow-x: auto; }
+.bt-tab { border-collapse: collapse; width: 100%; }
+.bt-tab th, .bt-tab td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 13px; }
+.bt-tab th { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; vertical-align: bottom; }
+.bt-tab td.n, .bt-tab th.n { text-align: right; white-space: nowrap; font-family: var(--font-num); }
+.bt-tab tr.sel td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.bt-tab tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.bt-co { border: 0; background: transparent; padding: 0; text-align: left; font-weight: 600; color: var(--ink); }
+.bt-co:hover { color: var(--accent); }
+.bt-co span { display: block; font-weight: 400; font-size: 11px; color: var(--muted); font-family: var(--font-num); }
+.bt-wbar { display: inline-block; width: 46px; height: 7px; border-radius: 4px; background: var(--chip); position: relative; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.bt-wbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s1); }
+.bt-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.bt-chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--chip); color: var(--ink); white-space: nowrap; }
+.bt-detail { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--paper); }
+.bt-detail h3 { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.bt-eff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bt-eff > div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 13px; border-top: 3px solid var(--cc); }
+.bt-eff b { display: block; font-size: 12px; margin-bottom: 4px; }
+.bt-flow { display: flex; flex-direction: column; gap: 8px; }
+.bt-fr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 1.1fr) minmax(0, 0.9fr); gap: 6px; align-items: center; }
+.bt-node { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.bt-node.co { border-color: var(--accent); color: var(--accent); }
+.bt-node.cq { font-weight: 400; }
+.bt-arr { font-size: 11px; color: var(--muted); text-align: center; position: relative; padding-bottom: 8px; }
+.bt-arr::after { content: ""; position: absolute; left: 4px; right: 8px; bottom: 2px; border-bottom: 1.5px solid var(--muted); }
+.bt-arr::before { content: ""; position: absolute; right: 2px; bottom: -2px; border: 5px solid transparent; border-left: 7px solid var(--muted); border-right: 0; }
+.bt-arr.alleg { color: var(--warn); }
+.bt-arr.alleg::after { border-bottom-style: dashed; border-color: var(--warn); }
+.bt-arr.alleg::before { border-left-color: var(--warn); }
+.bt-facts { margin: 0; padding-left: 18px; font-size: 13px; }
+.bt-facts li { margin: 0 0 8px; }
+.bt-mx td { vertical-align: top; }
+.bt-r { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; white-space: nowrap; }
+.bt-r i { font-style: normal; display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font-size: 11px; color: var(--surface); }
+.bt-r.support { color: var(--good); } .bt-r.support i { background: var(--good); }
+.bt-r.pressure { color: var(--bad); } .bt-r.pressure i { background: var(--bad); }
+.bt-r.mixed { color: var(--s3); } .bt-r.mixed i { background: var(--s3); }
+.bt-r.uncertain { color: var(--muted); } .bt-r.uncertain i { background: var(--muted); }
+.bt-mech { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.bt-feed td:first-child { white-space: nowrap; font-family: var(--font-num); font-size: 12px; }
+.bt-watch { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.bt-wi { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.bt-wi b { font-weight: 600; }
+.bt-wi .when { font-family: var(--font-num); font-size: 12px; color: var(--accent); }
+.bt-wi .sm { font-size: 12px; color: var(--muted); }
+.bt-term { border-bottom: 1px dotted var(--muted); cursor: help; position: relative; display: inline; outline: none; }
+.bt-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bt-tipx { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: max-content; max-width: min(260px, 72vw); background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 400; line-height: 1.4; text-transform: none; letter-spacing: 0; padding: 7px 9px; border-radius: 6px; white-space: normal; text-align: left; }
+.bt-term:hover .bt-tipx, .bt-term:focus .bt-tipx, .bt-term:focus-within .bt-tipx { display: block; }
+.bt-gl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; font-size: 12px; }
+.bt-gl dt { font-weight: 600; } .bt-gl dd { margin: 0 0 6px; color: var(--muted); }
+.bt-err { color: var(--warn); font-size: 13px; }
+@media (max-width: 1000px) { .bt-split { grid-template-columns: minmax(0, 1fr); } .bt-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .bt-cands, .bt-eff { grid-template-columns: minmax(0, 1fr); }
+  .bt-strip { grid-template-columns: minmax(0, 1fr); }
+  .bt-hide-sm { display: none; }
+  .bt-fr { grid-template-columns: minmax(0, 1fr); }
+  .bt-arr { text-align: left; padding: 0 0 0 16px; }
+  .bt-arr::after { left: 6px; right: auto; top: 0; bottom: 0; border-bottom: 0; border-left: 1.5px solid var(--muted); }
+  .bt-arr.alleg::after { border-left-style: dashed; border-color: var(--warn); }
+  .bt-arr::before { display: none; }
+  .bt-cards thead { display: none; }
+  .bt-cards, .bt-cards tbody, .bt-cards tr, .bt-cards td { display: block; width: 100%; }
+  .bt-cards tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .bt-cards td { border: 0; padding: 3px 0; }
+  .bt-cards td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .bt-cards td.n { text-align: left; }
+}
+</style>
+<script>
+(function () {
+  "use strict";
+  var D = null, Q = null, sel = null, topic = "spending", fCo = "", fSec = "", fType = "", fKind = "all", started = false;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function url(u) { u = String(u || ""); return /^https?:\/\//i.test(u) ? esc(u) : ""; }
+  function link(s) { if (!s) return '<span class="bt-b nv">Not verified</span>'; var u = url(s.u); return u ? '<a class="bt-a" href="' + u + '" target="_blank" rel="noopener">' + esc(s.t) + '</a>' : esc(s.t || "Not verified"); }
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function dfmt(iso, dow) { if (!iso || !/^\d{4}-\d\d-\d\d/.test(iso)) return esc(iso || "Not verified"); var p = iso.split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]); return (dow ? DOW[d.getDay()] + " " : "") + d.getDate() + " " + MON[d.getMonth()] + " " + d.getFullYear(); }
+  function days(iso) { var t = new Date(); t.setHours(0, 0, 0, 0); var p = iso.split("-"); return Math.round((new Date(+p[0], +p[1] - 1, +p[2]) - t) / 86400000); }
+  function term(key, label) { var g = D && D.glossary && D.glossary[key]; if (!g) return esc(label || key); return '<span class="bt-term" tabindex="0">' + esc(label || key) + '<span class="bt-tipx" role="tooltip">' + esc(g) + '</span></span>'; }
+  var STATUS = { verified: ["verified", "Verified fact"], allegation: ["allegation", "Allegation"], proposal: ["proposal", "Campaign proposal"], conflicting: ["conflicting", "Conflicting reports"] };
+  function sb(s) { var x = STATUS[s] || ["nv", "Not verified"]; return '<span class="bt-b ' + x[0] + '">' + x[1] + '</span>'; }
+  var KIND = { implemented: "Implemented", announcement: "Announcement", legal: "Legal finding", allegation: "Allegation", poll: "Poll" };
+  var RATE = { support: ["▲", "Potential support"], pressure: ["▼", "Potential pressure"], mixed: ["◆", "Mixed"], uncertain: ["?", "Uncertain"] };
+  var CC = { flavio: "var(--o2)", lula: "var(--o5)" };
+
+  function panel(h, body, hint) { return '<section class="panel"><div class="panel-head"><h2>' + h + '</h2>' + (hint ? '<p class="hint">' + hint + '</p>' : '') + '</div>' + body + '</section>'; }
+
+  function overview() {
+    var e = D.election || {}, fr = e.firstRound || {}, po = e.poll || {}, mk = e.markets || {};
+    var dd = e.runoff ? days(e.runoff) : null;
+    var ewz = Q && Q.q && Q.q.EWZ;
+    var h = '<section class="panel"><div class="panel-head"><h2>' + esc(D.title || "Brazil Election & EWZ Tracker") + '</h2>' +
+      '<div class="bt-status"><span>Research snapshot <b>' + dfmt(D.asOf) + '</b></span><span>Not auto-updated</span>' +
+      (Q && Q.asOf ? '<span>EWZ price from the source import, ' + esc(new Date(Q.asOf).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) + '</span>' : '') + '</div></div>' +
+      '<p class="bt-lede">What changed politically, which ' + term("EWZ") + ' holdings are exposed, and how that could reach the fund. Every item is labelled by evidence type; anything we could not confirm says <b>Not verified</b>. Select a company below for its details.</p>' +
+      '<div class="bt-key"><span>Labels:</span><span class="bt-b enacted">Enacted policy</span><span class="bt-b verified">Verified fact</span><span class="bt-b proposal">Campaign proposal</span><span class="bt-b allegation">Allegation</span><span class="bt-b conflicting">Conflicting reports</span><span class="bt-b analysis">Analysis</span><span class="bt-b nv">Not verified</span></div>' +
+      '<div class="bt-strip">' +
+      '<div class="bt-cell"><span class="k">Runoff</span><span class="v sm">' + (e.runoff ? dfmt(e.runoff, true) : "Not verified") + '</span><span class="d">' + (dd == null ? "" : dd > 1 ? "in " + dd + " days" : dd === 1 ? "tomorrow" : dd === 0 ? "today" : "vote held") + '</span></div>' +
+      '<div class="bt-cell"><span class="k">First round, ' + dfmt(fr.date) + '</span><span class="v sm">Flávio ' + esc(fr.flavio) + '% · Lula ' + esc(fr.lula) + '%</span><span class="bt-duo" aria-hidden="true"><i style="width:' + (+fr.flavio || 0) + '%;background:' + CC.flavio + '"></i><i style="width:' + (100 - (+fr.flavio || 0) - (+fr.lula || 0)) + '%"></i><i style="width:' + (+fr.lula || 0) + '%;background:' + CC.lula + '"></i></span><span class="d">Official result <span class="bt-b verified">Verified fact</span></span></div>' +
+      '<div class="bt-cell"><span class="k">Latest poll</span><span class="v sm">Flávio ' + esc(po.flavio) + '% · Lula ' + esc(po.lula) + '%</span><span class="d">' + esc(po.t) + '. ' + esc(po.note) + '</span></div>' +
+      '<div class="bt-cell"><span class="k">EWZ now</span><span class="v">' + (ewz ? "$" + (+ewz.px).toFixed(2) : "—") + '</span><span class="d">' + (ewz && ewz.chg != null ? (ewz.chg > 0 ? "+" : "") + (+ewz.chg).toFixed(2) + "% on the day" : "Waiting for the price refresh") + ' · betting markets price Flávio ~' + esc(mk.flavio) + '% (context only)</span></div>' +
+      '</div><p class="hint">Sources: ' + (e.src || []).map(link).join(" · ") + '</p></section>';
+    return h;
+  }
+
+  function candidates() {
+    var tps = D.topics || [], t = tps.filter(function (x) { return x.id === topic; })[0] || tps[0]; if (!t) return "";
+    var seg = '<div class="bt-seg" role="group" aria-label="Policy topic">' + tps.map(function (x) { return '<button type="button" data-bt-topic="' + esc(x.id) + '" aria-pressed="' + (x.id === t.id) + '">' + esc(x.label) + '</button>'; }).join("") + '</div>';
+    var cards = (D.candidates || []).map(function (c) {
+      var p = t[c.id] || {}, en = p.enacted || [], pr = p.proposed || [];
+      return '<article class="bt-cand" style="--cc:' + (CC[c.id] || "var(--accent)") + '"><div><h3>' + esc(c.name) + '</h3><div class="who">' + esc(c.party) + ' · ' + esc(c.role) + '<br>' + esc(c.mate) + ' · ' + esc(c.coalition) + '</div></div>' +
+        '<div><h4>What has been done <span class="bt-b enacted">Enacted policy</span></h4>' + (en.length ? '<ul>' + en.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>' : '<p class="bt-none">' + (c.id === "flavio" ? "No enacted record: he has not held executive office." : "Not verified") + '</p>') + '</div>' +
+        '<div><h4>What is promised <span class="bt-b proposal">Campaign proposal</span></h4>' + (pr.length ? '<ul>' + pr.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>' : '<p class="bt-none">Not verified</p>') + '</div>' +
+        '<details class="bt-src"><summary>Sources (' + (p.src || []).length + ')</summary><ul>' + (p.src || []).map(function (s) { return '<li>' + link(s) + '</li>'; }).join("") + '</ul></details></article>';
+    }).join("");
+    return panel("1 · The candidates", seg + '<div class="bt-cands">' + cards + '</div><p class="hint">' + (D.candidateNotes || []).map(esc).join(" ") + '</p>', "Pick a topic. Flávio Bolsonaro (PL) vs Luiz Inácio Lula da Silva (PT).");
+  }
+
+  function coMatches(c) {
+    if (fCo && c.id !== fCo) return false;
+    if (fSec && c.sector !== fSec) return false;
+    if (fType && !(c.links || []).some(function (l) { return l.type === fType; })) return false;
+    return true;
+  }
+  function uniq(a) { var o = {}; a.forEach(function (x) { if (x) o[x] = 1; }); return Object.keys(o).sort(); }
+  function companies() {
+    var cos = (D.companies || []).slice().sort(function (a, b) { return (b.weight || 0) - (a.weight || 0); });
+    var sectors = uniq(cos.map(function (c) { return c.sector; })), types = uniq([].concat.apply([], cos.map(function (c) { return (c.links || []).map(function (l) { return l.type; }); })));
+    function opt(v, l, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + '>' + esc(l) + '</option>'; }
+    var f = '<div class="bt-filters"><label>Company<select data-bt-f="co"><option value="">All companies</option>' + cos.map(function (c) { return opt(c.id, c.name, fCo); }).join("") + '</select></label>' +
+      '<label>Sector<select data-bt-f="sec"><option value="">All sectors</option>' + sectors.map(function (s) { return opt(s, s, fSec); }).join("") + '</select></label>' +
+      '<label>Political exposure<select data-bt-f="type"><option value="">All types</option>' + types.map(function (s) { return opt(s, s, fType); }).join("") + '</select></label>' +
+      ((fCo || fSec || fType) ? '<button type="button" class="linkbtn" data-bt-clear="1">Clear filters</button>' : '') + '</div>';
+    var shown = cos.filter(coMatches);
+    if (!sel || !shown.some(function (c) { return c.id === sel; })) sel = shown.length ? shown[0].id : null;
+    var mx = Math.max.apply(null, cos.map(function (c) { return +c.weight || 0; }).concat([1]));
+    var w = D.weights || {};
+    var t = '<div class="bt-tw"><table class="bt-tab"><thead><tr><th>Company</th><th class="bt-hide-sm">Sector</th><th class="n">' + term("weight", "EWZ weight") + '</th><th>Political exposure</th><th class="bt-hide-sm">Indicator to watch</th></tr></thead><tbody>' +
+      (shown.length ? shown.map(function (c) {
+        return '<tr class="' + (c.id === sel ? "sel" : "") + '"><td><button type="button" class="bt-co" data-bt-co="' + esc(c.id) + '" aria-pressed="' + (c.id === sel) + '">' + esc(c.name) + '<span>' + esc(c.tickers) + '</span></button></td>' +
+          '<td class="bt-hide-sm">' + esc(c.sector) + '</td>' +
+          '<td class="n">' + (c.weight != null ? '<span class="bt-wbar" aria-hidden="true"><i style="width:' + (c.weight / mx * 100) + '%"></i></span>' + (+c.weight).toFixed(2) + '%' : "Not verified") + '</td>' +
+          '<td><div class="bt-chips">' + uniq((c.links || []).map(function (l) { return l.type; })).map(function (x) { return '<span class="bt-chip">' + (x === "Golden share" ? term("golden share", x) : esc(x)) + '</span>'; }).join("") + '</div></td>' +
+          '<td class="bt-hide-sm">' + esc(c.watch) + '</td></tr>';
+      }).join("") : '<tr><td colspan="5" class="hint">No company matches these filters.</td></tr>') + '</tbody></table></div>' +
+      '<p class="hint">Weights as of ' + dfmt(w.asOf) + ' from ' + link(w.src) + '. ' + esc(w.note) + '</p>';
+    var c = (D.companies || []).filter(function (x) { return x.id === sel; })[0];
+    return panel("2 · Which companies are exposed", f + '<div class="bt-split"><div>' + t + '</div>' + (c ? detail(c) : '<div class="bt-detail"><p class="hint">Select a company.</p></div>') + '</div>', "Select a company to see the connections, effects under each candidate and sources.");
+  }
+
+  function detail(c) {
+    var flow = (c.links || []).map(function (l) {
+      return '<div class="bt-fr"><div class="bt-node">' + esc(l.actor) + '</div><div class="bt-arr' + (l.status === "allegation" ? " alleg" : "") + '">' + esc(l.channel) + '</div><div class="bt-node co">' + esc(c.name) + '</div></div>';
+    }).join("") + '<div class="bt-fr"><div class="bt-node co">' + esc(c.name) + '</div><div class="bt-arr">financial consequence</div><div class="bt-node cq">' + esc(c.consequence) + '</div></div>';
+    var facts = (c.links || []).map(function (l) { return '<li>' + sb(l.status) + ' ' + esc(l.fact) + ' <span class="bt-src">— ' + link(l.src) + '</span></li>'; }).join("");
+    return '<div class="bt-detail" aria-live="polite"><div><h3>' + esc(c.name) + '</h3><div class="hint">' + esc(c.tickers) + ' · ' + esc(c.sector) + ' · ' + (c.weight != null ? (+c.weight).toFixed(2) + "% of EWZ" : "weight Not verified") + (c.weightNote ? " (" + esc(c.weightNote) + ")" : "") + '</div></div>' +
+      '<div><h4 class="hint" style="margin:0 0 6px">How politics reaches it</h4><div class="bt-flow" role="list" aria-label="Political actor, influence channel, company, financial consequence">' + flow + '</div></div>' +
+      '<div class="bt-eff"><div style="--cc:' + CC.flavio + '"><b>If Flávio wins <span class="bt-b analysis">Analysis</span></b>' + esc(c.flavio) + '</div><div style="--cc:' + CC.lula + '"><b>If Lula wins <span class="bt-b analysis">Analysis</span></b>' + esc(c.lula) + '</div></div>' +
+      '<div><h4 class="hint" style="margin:0 0 6px">Indicator to watch</h4><div style="font-size:13px">' + esc(c.watch) + '</div></div>' +
+      '<div><h4 class="hint" style="margin:0 0 6px">Evidence</h4><ul class="bt-facts">' + facts + '</ul>' +
+      ((c.src || []).length ? '<p class="bt-src">Also: ' + c.src.map(link).join(" · ") + '</p>' : '') + '<p class="hint">Last updated ' + dfmt(c.updated) + '. Political access is not proof of wrongdoing.</p></div></div>';
+  }
+
+  function matrix() {
+    var m = D.matrix || {};
+    function cell(x) { if (!x) return '<span class="bt-b nv">Not verified</span>'; var r = RATE[x.r] || RATE.uncertain; return '<span class="bt-r ' + esc(RATE[x.r] ? x.r : "uncertain") + '"><i aria-hidden="true">' + r[0] + '</i>' + r[1] + '</span><div class="bt-mech">' + esc(x.m) + '</div>'; }
+    var t = '<div class="bt-tw"><table class="bt-tab bt-mx bt-cards"><thead><tr><th>Sector</th><th style="border-bottom:2px solid ' + CC.flavio + '">Flávio camp</th><th style="border-bottom:2px solid ' + CC.lula + '">Lula camp</th></tr></thead><tbody>' +
+      (m.rows || []).map(function (r) { return '<tr><td data-l="Sector"><b>' + esc(r.sector) + '</b></td><td data-l="Flávio camp">' + cell(r.flavio) + '</td><td data-l="Lula camp">' + cell(r.lula) + '</td></tr>'; }).join("") + '</tbody></table></div>';
+    return panel("3 · Policy to stock impact", '<div class="bt-key"><span class="bt-b analysis">Analysis</span><span>' + esc(m.note) + '</span></div>' + t);
+  }
+
+  function feed() {
+    var all = (D.feed || []).slice().sort(function (a, b) { return (b.d || "").localeCompare(a.d || ""); });
+    var cnt = {}; all.forEach(function (x) { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
+    var kinds = [["all", "All"], ["implemented", "Implemented"], ["announcement", "Announced"], ["legal", "Legal findings"], ["allegation", "Allegations"], ["poll", "Polls"]];
+    var seg = '<div class="bt-seg" role="group" aria-label="Filter developments">' + kinds.filter(function (k) { return k[0] === "all" || cnt[k[0]]; }).map(function (k) { return '<button type="button" data-bt-kind="' + k[0] + '" aria-pressed="' + (fKind === k[0]) + '">' + k[1] + ' <span class="num">' + (k[0] === "all" ? all.length : cnt[k[0]]) + '</span></button>'; }).join("") + '</div>';
+    var rows = all.filter(function (x) { return fKind === "all" || x.kind === fKind; });
+    var t = '<div class="bt-tw"><table class="bt-tab bt-feed bt-cards"><thead><tr><th>Date</th><th>What happened</th><th>Companies affected</th><th>Why it matters</th><th>Source</th></tr></thead><tbody>' +
+      rows.map(function (x) { return '<tr><td data-l="Date">' + dfmt(x.d) + '<div><span class="bt-b ' + esc(KIND[x.kind] ? x.kind : "nv") + '">' + esc(KIND[x.kind] || "Not verified") + '</span></div></td><td data-l="What happened">' + esc(x.what) + '</td><td data-l="Companies affected">' + esc(x.cos) + '</td><td data-l="Why it matters">' + esc(x.why) + '</td><td data-l="Source" class="bt-src">' + link(x.src) + '</td></tr>'; }).join("") + '</tbody></table></div>';
+    var wl = '<div class="bt-watch">' + (D.watch || []).map(function (w) { return '<div class="bt-wi"><span class="when">' + esc(w.when) + '</span><b>' + esc(w.item) + '</b><span class="sm">Resolves with: ' + esc(w.resolves) + '</span><span class="sm">Affects: ' + esc(w.cos) + '</span><span class="sm">' + link(w.src) + '</span></div>'; }).join("") + '</div>';
+    return panel("4 · Developments", seg + t, "Announcements are tracked separately from things actually implemented.") +
+      panel("Watchlist: still unresolved", wl, "Open items that could move these stocks.");
+  }
+
+  function glossary() {
+    var g = D.glossary || {};
+    return '<details class="panel"><summary>Key terms explained</summary><dl class="bt-gl">' + Object.keys(g).map(function (k) { return '<div><dt>' + esc(k) + '</dt><dd>' + esc(g[k]) + '</dd></div>'; }).join("") + '</dl></details>' +
+      '<p class="hint">' + esc(D.by || "") + '. For thinking through the event, not a recommendation. To update this tracker, file a note under Research request on the Board.</p>';
+  }
+
+  function render() {
+    var box = el("btBody"); if (!box) return;
+    try {
+      if (!D) { box.innerHTML = '<div class="panel"><p class="empty">' + (started ? "The Claude tracker data was not included in the ZIP. Use Atlas’s existing Brazil tracker above, or import the original analysis/brazil-tracker record." : "Waiting for the local database…") + '</p></div>'; return; }
+      var openD = [].map.call(box.querySelectorAll("details"), function (x) { return x.open; }), y = window.scrollY, act = document.activeElement, keep = act && act.closest && act.closest("#view-tracker") ? (act.getAttribute("data-bt-co") || act.getAttribute("data-bt-f") || act.getAttribute("data-bt-topic") || act.getAttribute("data-bt-kind")) : null;
+      box.innerHTML = overview() + candidates() + companies() + matrix() + feed() + glossary();
+      [].forEach.call(box.querySelectorAll("details"), function (x, i) { if (openD[i]) x.open = true; });
+      if (keep) { var n = box.querySelector('[data-bt-co="' + keep + '"],[data-bt-f="' + keep + '"],[data-bt-topic="' + keep + '"],[data-bt-kind="' + keep + '"]'); if (n) n.focus({ preventScroll: true }); }
+      window.scrollTo(0, y);
+    } catch (e) { box.innerHTML = '<div class="panel"><p class="bt-err">The tracker could not be drawn. The rest of the page is unaffected.</p></div>'; }
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest("#view-tracker button") : null; if (!t) return;
+    if (t.dataset.btTopic) { topic = t.dataset.btTopic; render(); }
+    else if (t.dataset.btCo) { sel = t.dataset.btCo; render(); }
+    else if (t.dataset.btKind) { fKind = t.dataset.btKind; render(); }
+    else if (t.dataset.btClear) { fCo = fSec = fType = ""; render(); }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target; if (!t.dataset || !t.dataset.btF) return;
+    if (t.dataset.btF === "co") fCo = t.value; else if (t.dataset.btF === "sec") fSec = t.value; else fType = t.value;
+    render();
+  });
+  try {
+    render();
+    if (window.AtlasDesk && window.AtlasDesk.use) {
+      window.AtlasDesk.use("db").then(function (d) {
+        started = true;
+        if (!d) { render(); return; }
+        d.doc("analysis/brazil-tracker").onSnapshot(function (doc) { D = doc.exists ? doc.data() : null; render(); }, function () { render(); });
+        d.doc("market/quotes").onSnapshot(function (doc) { Q = doc.exists ? doc.data() : null; if (D) render(); });
+      }).catch(function () { started = true; render(); });
+    }
+  } catch (e) { }
+})();
+</script>
+
+
+<style>
+:root,:root[data-theme="dark"]{--paper:#080f1c;--surface:#111d2e;--ink:#e9f1fb;--muted:#92a4b9;--line:#26384e;--chip:#1c3147;--accent:#5ac9e7;--good:#8cddb2;--bad:#f4a79a;--warn:#e5cd84;--font-ui:Arial,Helvetica,sans-serif;color-scheme:dark}.wrap{max-width:1600px;padding:26px 24px 48px}input,select,textarea{color:var(--ink)!important;background:var(--paper)!important}a{color:var(--accent)}.panel{border-radius:12px}.banner{overflow-wrap:anywhere}#deskStatus{overflow-wrap:anywhere}@media(max-width:520px){.wrap{padding:20px 16px 36px}}
+</style><script src="controls.js"></script></body></html>

@@ -38,3 +38,12 @@ There is no scheduled equity/options refresh connected. Manual quote entry and i
 ## Model limits
 
 Calculations use the supplied payoff and Black–Scholes model, edited scenario probabilities and manually supplied or imported quotes. No broker execution or eligibility checks occur. Missing/zero spot and empty probability inputs block calculations. The summary includes cash as a candidate instead of automatically favoring a negative-EV position. Capital and chance-of-profit fields are model estimates, not verified broker requirements. The imported research is not independently fact-checked by this migration. The Atlas Brazil Election & EWZ Tracker is embedded directly in Event Desk’s Brazil tracker tab, using the same repository-owned assets as `/research/brazil`. It works without a Claude export. Additional imported `analysis/brazil-tracker` research appears below it when available. The embedded frame follows content height as filters and company details change.
+
+
+## Country navigation
+
+Selecting a supported country on the globe or in Country Intelligence opens a country workspace with Elections, News, Energy assets, Sanctions and Market exposure. The assets view filters the existing catalogue, including countries explicitly listed on cross-border assets. Empty coverage is not evidence of no infrastructure. Sanctions reporting is separate from verified legal restrictions; missing election briefings are explicitly unverified.
+
+Brazil election research is reached from Brazil’s Elections section or the Brazil tracker tab in Event Desk. It is no longer a separate main navigation item or home/research spotlight. The legacy `/research/brazil` route remains available for existing links.
+
+`/event-desk?country=Brazil&tab=tracker` opens the embedded tracker directly. `tab=events` opens the event list with an exact, case-insensitive country filter. Users can clear/change the country field, and newly created events inherit that country. These links do not create missing Claude records or connect a new data provider.
